@@ -1,0 +1,4081 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#f2f0ea">
+  <meta name="description" content="Delay Mirror — a private, offline camera mirror with 3, 5, or 10 second delay, frame scrubbing, flip, and zoom. Zero uploads, stored only in memory.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Delay Mirror">
+  <meta property="og:description" content="See the back of your hair, outfit, or form with a 3/5/10s delayed camera mirror. 100% local memory buffer, zero uploads, works offline.">
+      <title>Delay Mirror</title>
+  <meta name="robots" content="noindex">
+  <style>
+:root {
+  --bg: #f2f0ea;
+  --surface: #fbfaf6;
+  --surface-2: #e6e3da;
+  --ink: #252a27;
+  --ink-soft: #535b56;
+  --accent: #2d5a4c;
+  --accent-hover: #24483d;
+  --accent-soft: #dce6e1;
+  --danger: #8f3b32;
+  --amber: #9b6b1d;
+  --line: #d6d2c8;
+  --glass: #151917;
+  --glass-surface: rgba(21, 25, 23, 0.84);
+  --radius: 14px;
+  --radius-sm: 10px;
+  --tap-min: 44px;
+  --top-gap: 14px;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 100%;
+  line-height: 1.45;
+  color: var(--ink);
+  background: var(--bg);
+}
+
+@media (max-width: 900px) and (orientation: portrait) {
+  :root { --top-gap: 40px; }
+  @supports (height: 1svh) {
+    :root { --top-gap: clamp(40px, 6svh, 64px); }
+  }
+}
+
+@media (max-height: 500px) {
+  :root { --top-gap: 12px; }
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--ink);
+  overflow-x: hidden;
+}
+
+body {
+  min-height: 100dvh;
+  padding:
+    calc(env(safe-area-inset-top, 0px) + var(--top-gap))
+    max(12px, env(safe-area-inset-right, 0px))
+    max(12px, env(safe-area-inset-bottom, 0px))
+    max(12px, env(safe-area-inset-left, 0px));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.crash-banner {
+  position: fixed;
+  top: max(12px, env(safe-area-inset-top, 0px));
+  inset-inline: 12px;
+  z-index: 100;
+  max-width: 42rem;
+  margin-inline: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--danger);
+  color: #fff;
+  font-size: 0.92rem;
+}
+
+.crash-banner[hidden] { display: none; }
+
+.crash-banner button {
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--danger);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+main {
+  width: min(100%, 60rem);
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 10px;
+}
+
+/* Header */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+.brand-group {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  min-width: 0;
+}
+
+.brand-group strong {
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.ver-meta {
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+  white-space: nowrap;
+  user-select: text;
+  cursor: text;
+}
+
+.ver-meta small {
+  font-size: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.byline {
+  color: #5d6560;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+button, select, #offline {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  min-width: var(--tap-min);
+  min-height: var(--tap-min);
+  padding: 6px 10px;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 140ms ease, opacity 140ms ease;
+}
+
+button:disabled {
+  opacity: 0.44;
+  cursor: not-allowed;
+}
+
+button:not(:disabled):active {
+  filter: brightness(0.92);
+}
+
+:focus-visible {
+  outline: 2.5px solid var(--accent);
+  outline-offset: 2px;
+}
+
+#language {
+  min-width: max(7.4rem, 112px);
+  max-width: 11rem;
+  white-space: nowrap;
+  padding-inline: 10px 8px;
+  font-size: 0.92rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+
+.icon-btn {
+  width: var(--tap-min);
+  height: var(--tap-min);
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  flex-shrink: 0;
+}
+
+/* Mirror Stage */
+.mirror-stage {
+  position: relative;
+  min-width: 0;
+  min-height: 220px;
+  border-radius: 18px;
+  background: var(--glass);
+  border: 1px solid #2b312e;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+}
+
+#mirrorCanvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+}
+
+#mirrorCanvas.dragging { cursor: grabbing; }
+#mirrorCanvas.idle { cursor: default; }
+
+.hud-top {
+  position: absolute;
+  top: 10px;
+  inset-inline: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.hud-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 32px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--glass-surface);
+  color: #f4f3ee;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 0.82rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  backdrop-filter: blur(8px);
+  max-width: 68%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.status-pill[hidden] { display: none; }
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: #6cc4a1;
+}
+
+.status-dot.filling { background: #e3b358; }
+.status-dot.paused { background: #a8afa9; }
+
+.mode-badge {
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.14);
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+}
+
+.mode-badge[hidden] { display: none; }
+
+.hud-btn {
+  pointer-events: auto;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--glass-surface);
+  color: #f4f3ee;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  backdrop-filter: blur(8px);
+}
+
+.hud-btn[hidden] { display: none; }
+
+.hud-stop:hover {
+  background: rgba(143, 59, 50, 0.92);
+  border-color: rgba(255, 255, 255, 0.25);
+}
+
+.buffer-bar {
+  position: absolute;
+  bottom: 0;
+  inset-inline: 0;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.12);
+  z-index: 4;
+  pointer-events: none;
+}
+
+.buffer-bar[hidden] { display: none; }
+
+.buffer-fill {
+  height: 100%;
+  width: 0%;
+  background: #e3b358;
+  transition: width 120ms linear;
+}
+
+.stage-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: radial-gradient(circle at 50% 35%, rgba(45, 90, 76, 0.16), rgba(18, 22, 20, 0.96) 72%);
+  touch-action: auto;
+}
+
+.stage-overlay[hidden] { display: none; }
+
+.overlay-card {
+  width: min(100%, 26rem);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 14px;
+  color: #f2f0ea;
+}
+
+.overlay-mark {
+  width: 68px;
+  height: 68px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #d7e4de;
+}
+
+.overlay-note {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.55;
+  color: #d8ddd9;
+  max-width: 24rem;
+}
+
+.overlay-note.error {
+  color: #f3c4bc;
+}
+
+.overlay-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.btn-primary, .btn-secondary {
+  min-height: 48px;
+  padding: 10px 18px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 0.96rem;
+}
+
+.btn-primary {
+  background: var(--accent);
+  color: #fff;
+}
+
+.btn-primary:not(:disabled):hover {
+  background: var(--accent-hover);
+}
+
+.btn-secondary {
+  background: rgba(255, 255, 255, 0.11);
+  color: #f4f3ee;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+dialog .btn-secondary {
+  background: var(--surface-2);
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+
+.overlay-privacy {
+  margin: 0;
+  font-size: 0.78rem;
+  color: #aeb6b1;
+  font-variant-numeric: tabular-nums;
+}
+
+.toast {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 8;
+  max-width: calc(100% - 24px);
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(21, 25, 23, 0.9);
+  color: #f4f3ee;
+  font-size: 0.85rem;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 180ms ease;
+  text-align: center;
+}
+
+.toast.show { opacity: 1; }
+
+/* Control Deck */
+.control-deck {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.scrub-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.step-btn {
+  width: var(--tap-min);
+  height: var(--tap-min);
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface-2);
+  border-radius: 10px;
+}
+
+.scrub-center {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+#scrub {
+  width: 100%;
+  margin: 0;
+  height: 28px;
+  accent-color: var(--accent);
+  cursor: pointer;
+  background: transparent;
+}
+
+#scrub:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.scrub-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.74rem;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+  min-height: 1.1em;
+}
+
+.scrub-current {
+  font-weight: 600;
+  color: var(--ink);
+  text-align: center;
+  min-width: 7.5rem;
+}
+
+.primary-controls {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 10px;
+}
+
+.delay-group {
+  display: inline-flex;
+  justify-self: start;
+  background: var(--surface-2);
+  border-radius: 12px;
+  padding: 3px;
+  gap: 2px;
+}
+
+.seg-btn {
+  min-width: 44px;
+  min-height: 40px;
+  padding: 0 10px;
+  border-radius: 9px;
+  background: transparent;
+  font-size: 0.9rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-soft);
+}
+
+.seg-btn[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--accent);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+.play-btn {
+  min-width: 10.5rem;
+  min-height: 48px;
+  padding: 8px 22px;
+  justify-self: center;
+  border-radius: 12px;
+  background: var(--accent);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font-weight: 600;
+  font-size: 0.95rem;
+  white-space: nowrap;
+}
+
+.play-btn svg[hidden] { display: none; }
+
+.play-btn[aria-pressed="true"] {
+  background: #3a4640;
+}
+
+.tool-group {
+  display: flex;
+  align-items: center;
+  justify-self: end;
+  gap: 6px;
+}
+
+.tool-btn {
+  min-width: 52px;
+  min-height: 48px;
+  padding: 4px 8px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  color: var(--ink);
+}
+
+.tool-btn[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.tool-text {
+  font-size: 0.68rem;
+  font-weight: 600;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Mobile portrait ergonomic reflow */
+@media (max-width: 640px) {
+  main { gap: 8px; }
+  .control-deck { padding: 8px 10px; gap: 8px; }
+  .primary-controls {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .delay-group {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+  .seg-btn {
+    flex: 1 1 0;
+    min-height: 44px;
+  }
+  .play-btn {
+    grid-column: 1 / 2;
+    min-width: 0;
+    width: 100%;
+    min-height: 50px;
+    padding-inline: 12px;
+  }
+  .tool-group {
+    grid-column: 2 / 3;
+    justify-self: stretch;
+    justify-content: space-between;
+  }
+  .tool-btn {
+    flex: 1 1 0;
+    min-width: 44px;
+    min-height: 50px;
+    padding-inline: 4px;
+  }
+}
+
+/* Mobile short landscape */
+@media (max-height: 500px) {
+  main { gap: 6px; }
+  .mirror-stage { min-height: 160px; }
+  .control-deck { padding: 6px 10px; gap: 6px; }
+  .overlay-mark { display: none; }
+  .overlay-card { gap: 8px; }
+  .overlay-note { font-size: 0.86rem; }
+}
+
+/* Dialog / Help */
+dialog {
+  color: var(--ink);
+  width: min(94vw, 30rem);
+  max-height: 86dvh;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  padding: 18px 20px;
+}
+
+dialog::backdrop {
+  background: rgba(21, 25, 23, 0.48);
+}
+
+.dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+h2 { margin: 0; font-size: 1.2rem; }
+h3 { margin: 0 0 6px; font-size: 0.96rem; color: var(--ink); }
+p { margin: 0 0 8px; font-size: 0.92rem; line-height: 1.55; color: var(--ink-soft); }
+
+.share-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-bottom: 14px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.share-btn {
+  width: 100%;
+  min-height: 46px;
+}
+
+.share-status:not(:empty) {
+  font-size: 0.85rem;
+  color: var(--accent);
+}
+
+.share-url-box {
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 0.85rem;
+}
+
+.share-url-box[hidden] { display: none; }
+
+.guide-section {
+  padding-block: 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.guide-section p strong {
+  color: var(--ink);
+}
+
+.pref-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.9rem;
+  padding: 6px 0;
+  color: var(--ink-soft);
+}
+
+.mono-stat {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.pref-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.pref-toggle input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.btn-subtle {
+  margin-top: 6px;
+  min-height: 40px;
+  padding: 6px 14px;
+  font-size: 0.88rem;
+  background: var(--surface-2);
+}
+
+.install-section {
+  padding-top: 14px;
+  border-bottom: 0;
+}
+
+#update[hidden] { display: none; }
+#update {
+  display: block;
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 10px 12px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+#update:disabled { opacity: 0.6; }
+#updateStatus:not(:empty) {
+  display: block;
+  margin-block: 6px;
+  font-size: 0.9rem;
+  color: var(--accent);
+}
+
+#offline {
+  display: block;
+  margin: 12px 0 6px;
+  padding: 10px 12px;
+  text-align: center;
+  text-decoration: none;
+  font-weight: 600;
+  background: var(--surface-2);
+  overflow-wrap: anywhere;
+}
+
+#offline small {
+  display: inline-block;
+  margin-inline-start: 6px;
+  font-weight: 400;
+  color: var(--ink-soft);
+}
+
+#versions {
+  margin-block: 12px;
+  border-block: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+#versions summary {
+  display: list-item;
+  margin: 0;
+  padding-block: 12px;
+  min-height: 46px;
+  font-weight: 600;
+  color: var(--accent);
+  cursor: pointer;
+}
+#versions[open] { padding-bottom: 10px; }
+#versions p { margin: 6px 0 12px; font-size: 0.9rem; }
+.current-version { font-weight: 600; font-size: 0.92rem; }
+#pastVersions { list-style: none; padding: 0; margin: 0; }
+#pastVersions li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+#pastVersions div { flex: 1 0 6rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+#pastVersions time { display: block; font-weight: 400; font-size: 0.84rem; color: var(--ink-soft); }
+#pastVersions a, #allVersions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: inherit;
+  color: inherit;
+  background: var(--surface-2);
+  text-decoration: none;
+  padding: 8px 12px;
+  border-radius: 10px;
+  min-width: 48px;
+  min-height: 44px;
+  text-align: center;
+  touch-action: manipulation;
+}
+#pastVersions span { display: flex; flex-wrap: wrap; gap: 6px; flex: 2 0 max-content; max-width: 100%; }
+#pastVersions a { flex: 1 0 auto; min-width: 4rem; max-width: 100%; overflow-wrap: break-word; }
+#allVersions { width: 100%; margin-top: 4px; cursor: pointer; }
+#versions [hidden] { display: none; }
+#pastVersions a:active { opacity: 0.72; }
+
+footer {
+  border-top: 1px solid var(--line);
+  margin-top: 12px;
+  padding-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.88rem;
+}
+
+footer p { margin: 0; font-size: 0.86rem; }
+footer a {
+  color: var(--accent);
+  text-decoration: none;
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+}
+footer a:hover { text-decoration: underline; }
+.more-apps { font-weight: 600; }
+
+pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+</style>
+</head>
+<body>
+  <div id="crashBanner" class="crash-banner" role="alert" hidden>
+    <span data-text="crashMessage">Something went wrong. You can safely reset preferences and reload.</span>
+    <button id="crashReset" type="button" data-text="crashReload">Reset &amp; reload</button>
+  </div>
+
+  <main>
+    <header class="topbar">
+      <div class="brand-group">
+        <strong id="appTitle" data-text="appName">Delay Mirror</strong>
+        <span class="ver-meta" dir="ltr"><small id="version">v001</small><small class="beta-tag"> · Beta</small><small class="byline"> by TaiOne</small></span>
+      </div>
+      <div class="header-actions">
+        <select id="language" aria-label="Language"></select>
+        <button id="help" type="button" class="icon-btn" aria-label="Help" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9.5"/>
+            <path d="M9.6 9.3a2.5 2.5 0 0 1 4.7 1.1c0 1.7-2.3 2.1-2.3 3.7"/>
+            <circle cx="12" cy="17.2" r="0.6" fill="currentColor" stroke="none"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <section class="mirror-stage" id="stage" aria-label="Mirror viewport">
+      <canvas id="mirrorCanvas" width="640" height="480" aria-label="Delayed mirror view"></canvas>
+
+      <div class="hud-top" aria-live="polite">
+        <div class="status-pill" id="statusPill" hidden>
+          <span class="status-dot" id="statusDot" aria-hidden="true"></span>
+          <span id="statusText" dir="ltr">5.0s</span>
+          <span id="modeBadge" class="mode-badge" hidden data-text="testBadge">TEST</span>
+        </div>
+        <div class="hud-right">
+          <button id="zoomBadge" type="button" class="hud-btn" hidden dir="ltr" aria-label="Reset zoom">1.0×</button>
+          <button id="stopCam" type="button" class="hud-btn hud-stop" hidden aria-label="Stop camera">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true">
+              <rect x="6" y="6" width="12" height="12" rx="2.5"/>
+            </svg>
+            <span data-text="stop">Stop</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="buffer-bar" id="bufferBar" hidden aria-hidden="true">
+        <div class="buffer-fill" id="bufferFill"></div>
+      </div>
+
+      <div class="stage-overlay" id="idleOverlay">
+        <div class="overlay-card">
+          <div class="overlay-mark" aria-hidden="true">
+            <svg viewBox="0 0 48 48" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="9" y="8" width="22" height="32" rx="5" opacity="0.4"/>
+              <rect x="17" y="8" width="22" height="32" rx="5"/>
+              <path d="M23 16l6-4"/>
+              <path d="M23 23l10-7"/>
+            </svg>
+          </div>
+          <p class="overlay-note" id="overlayMessage" data-text="idleHint">Choose a delay, start the camera, and turn around. Frames stay strictly in device memory and are never uploaded or saved.</p>
+          <div class="overlay-actions">
+            <button id="startCam" type="button" class="btn-primary">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 8.5A2.5 2.5 0 0 1 5.5 6H13a2.5 2.5 0 0 1 2.5 2.5v7A2.5 2.5 0 0 1 13 18H5.5A2.5 2.5 0 0 1 3 15.5z"/>
+                <path d="M15.5 10.5l5-3v9l-5-3z"/>
+              </svg>
+              <span data-text="startCamera">Start camera</span>
+            </button>
+            <button id="startTest" type="button" class="btn-secondary">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="8.5"/>
+                <path d="M12 7.5V12l3 2"/>
+              </svg>
+              <span data-text="startTest">Test scene</span>
+            </button>
+          </div>
+          <p class="overlay-privacy" data-text="privacyShort">480p · 15 fps · Max 10s RAM buffer · Zero upload</p>
+        </div>
+      </div>
+
+      <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    </section>
+
+    <section class="control-deck" aria-label="Controls">
+      <div class="scrub-row" dir="ltr">
+        <button id="stepBack" type="button" class="step-btn" disabled aria-label="Previous frame">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14.5 6L8.5 12l6 6"/>
+          </svg>
+        </button>
+        <div class="scrub-center">
+          <input id="scrub" type="range" min="0" max="0" step="1" value="0" disabled aria-label="Frame timeline">
+          <div class="scrub-meta" dir="ltr">
+            <span id="scrubOldest">-0.0s</span>
+            <span id="scrubCurrent" class="scrub-current">0.0s · 0/0</span>
+            <span id="scrubNewest" data-text="now">Now</span>
+          </div>
+        </div>
+        <button id="stepForward" type="button" class="step-btn" disabled aria-label="Next frame">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9.5 6l6 6-6 6"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="primary-controls">
+        <div class="delay-group" role="group" aria-label="Delay duration">
+          <button id="delay3" type="button" class="seg-btn" data-delay="3" aria-pressed="false" dir="ltr">3s</button>
+          <button id="delay5" type="button" class="seg-btn" data-delay="5" aria-pressed="true" dir="ltr">5s</button>
+          <button id="delay10" type="button" class="seg-btn" data-delay="10" aria-pressed="false" dir="ltr">10s</button>
+        </div>
+
+        <button id="togglePause" type="button" class="play-btn" disabled aria-pressed="false" aria-label="Pause">
+          <svg id="pauseIcon" viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true">
+            <rect x="6.5" y="5.5" width="4" height="13" rx="1.2"/>
+            <rect x="13.5" y="5.5" width="4" height="13" rx="1.2"/>
+          </svg>
+          <svg id="playIcon" viewBox="0 0 24 24" width="22" height="22" fill="currentColor" hidden aria-hidden="true">
+            <path d="M7.5 5.5v13l10.5-6.5z"/>
+          </svg>
+          <span id="pauseLabel" data-text="pause">Pause</span>
+        </button>
+
+        <div class="tool-group">
+          <button id="flipCam" type="button" class="tool-btn" aria-label="Switch camera">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4.5 9.5a7.5 7.5 0 0 1 13.4-3l1.6 1.8"/>
+              <path d="M19.5 4.5v3.8h-3.8"/>
+              <path d="M19.5 14.5a7.5 7.5 0 0 1-13.4 3L4.5 15.7"/>
+              <path d="M4.5 19.5v-3.8h3.8"/>
+            </svg>
+            <span class="tool-text" data-text="flip">Flip</span>
+          </button>
+
+          <button id="toggleMirror" type="button" class="tool-btn" aria-pressed="true" aria-label="Mirror horizontally">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 4v16" stroke-dasharray="2.5 2.5"/>
+              <path d="M4 16.5L9.5 7.5v9z"/>
+              <path d="M20 16.5l-5.5-9v9z"/>
+            </svg>
+            <span class="tool-text" data-text="mirror">Mirror</span>
+          </button>
+
+          <button id="toggleZoom" type="button" class="tool-btn" aria-label="Zoom">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="10.8" cy="10.8" r="6.2"/>
+              <path d="M15.4 15.4L20 20"/>
+              <path d="M8.5 10.8h4.6M10.8 8.5v4.6"/>
+            </svg>
+            <span class="tool-text" id="zoomLabel" dir="ltr">1×</span>
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="helpDialog" aria-labelledby="guide">
+    <form method="dialog" class="dialog-head">
+      <h2 id="guide" data-text="help">Help</h2>
+      <button id="close" type="submit" class="icon-btn" aria-label="Close">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <path d="M6 6l12 12M18 6L6 18"/>
+        </svg>
+      </button>
+    </form>
+
+    <div class="share-box">
+      <button id="shareApp" type="button" class="btn-secondary share-btn">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 15V4"/>
+          <path d="M8 8l4-4 4 4"/>
+          <path d="M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/>
+        </svg>
+        <span data-text="shareApp">Share Delay Mirror</span>
+      </button>
+      <span id="shareStatus" class="share-status" role="status"></span>
+      <input id="shareUrlBox" class="share-url-box" type="text" readonly hidden dir="ltr" value="https://peterkuo.github.io/delay-mirror/" aria-label="Share URL">
+    </div>
+
+    <div class="guide-section">
+      <h3 data-text="howTitle">How to use</h3>
+      <p data-text="howDelay">Select 3s, 5s, or 10s, tap Start camera, and turn around once the buffer bar fills. A dimmed live preview appears while filling so you can frame yourself first.</p>
+      <p data-text="howScrub">Tap Pause to freeze the recent frames, then drag the timeline or use the ‹ / › buttons to step frame by frame.</p>
+      <p data-text="howView">Use Flip to switch front and rear cameras, Mirror to flip left and right even while paused, and Zoom (1× to 3×, double-tap, wheel, or pinch) plus drag to inspect details.</p>
+      <p data-text="howTest">No camera available? Tap Test scene to run the offline calibration view and verify delay, scrubbing, mirroring, and zoom.</p>
+      <p data-text="howKeys">Desktop shortcuts: Space pause/play, ←/→ step frame, 1/2/3 delay, M mirror, Z zoom, C flip camera, Esc close/reset zoom, ? help.</p>
+    </div>
+
+    <div class="guide-section">
+      <h3 data-text="prefsTitle">Preferences &amp; memory</h3>
+      <div class="pref-row">
+        <span data-text="bufferStatusLabel">Buffer</span>
+        <span id="bufferStats" class="mono-stat" dir="ltr">0 / 150 · 0.0 MB</span>
+      </div>
+      <label class="pref-toggle">
+        <input id="prefMirrorFront" type="checkbox" checked>
+        <span data-text="prefMirrorFrontLabel">Mirror front camera by default</span>
+      </label>
+      <label class="pref-toggle">
+        <input id="prefMirrorRear" type="checkbox">
+        <span data-text="prefMirrorRearLabel">Mirror rear camera by default</span>
+      </label>
+      <button id="resetPrefs" type="button" class="btn-subtle" data-text="resetPrefs">Reset preferences</button>
+    </div>
+
+    <div class="guide-section">
+      <h3 data-text="privacyTitle">Privacy &amp; safety</h3>
+      <p data-text="privacyDetail">Video stays strictly inside a local RAM Canvas Ring Buffer capped at 480p, 15 fps, and 10 seconds (about 5–10 MB maximum). Nothing is uploaded, recorded to disk, or saved to your photo library.</p>
+    </div>
+
+    <p data-text="fixedVersion"></p>
+
+    <footer>
+      <p data-text="author"></p>
+      <details dir="ltr" lang="en"><summary>© 2026 TaiOne · MIT License</summary><pre>MIT License
+
+Copyright (c) 2026 TaiOne
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</pre></details>
+      <span id="moreApps" class="more-apps"><span data-text="moreApps">View more apps by TaiOne ↗</span> (<span dir="ltr">https://peterkuo.github.io/webApps/</span>)</span>
+    </footer>
+  </dialog>
+<script>
+const RELEASE = 'v001';
+</script>
+<script>
+'use strict';
+
+const messages = {
+  "en": {
+    "name": "English",
+    "appName": "Delay Mirror",
+    "pastTitle": "Version history",
+    "pastCurrent": "Current version",
+    "pastHint": "Open a fixed version in a new tab with separate settings, or download its HTML file. Your current app stays unchanged.",
+    "openPast": "Open",
+    "savePast": "Download",
+    "pastAll": "Show all versions",
+    "pastLoading": "Loading…",
+    "pastEmpty": "No earlier versions available.",
+    "pastUnavailable": "Connect to the internet and reopen version history to retry.",
+    "language": "Language",
+    "auto": "Automatic",
+    "help": "Help",
+    "close": "Close",
+    "installApple": "In Safari, tap Share → Add to Home Screen → Add.",
+    "installAndroid": "In Chrome, open the ⋮ menu and choose Install or Add to Home screen. Follow the prompts.",
+    "download": "Download offline HTML",
+    "browserUpdates": "Your browser checks for updates when you open this page.",
+    "updates": "To update this installed app, select “Check for updates and install”. The new version takes effect next time you open it.",
+    "downloadHelp": "Save the current version as an offline HTML file. This does not update the installed app. Download again for a newer version.",
+    "fixedVersion": "The HTML file never updates itself, even online. Download it again for a newer version.",
+    "author": "TaiOne sounds like Taiwan. If these little tools make your day a bit easier, I hope they’ll bring Taiwan a little closer to your heart.",
+    "moreApps": "View more apps by TaiOne ↗",
+    "checkUpdate": "Check for updates and install",
+    "checking": "Checking…",
+    "latest": "Already up to date.",
+    "updated": "Update saved. It will apply next time you open the app.",
+    "updateFailed": "Update failed. Try again when online.",
+    "crashMessage": "Something went wrong. You can safely reset preferences and reload.",
+    "crashReload": "Reset & reload",
+    "mirrorViewport": "Delayed mirror view",
+    "idleHint": "Choose a delay, start the camera, and turn around. Frames stay strictly in device memory and are never uploaded or saved.",
+    "startCamera": "Start camera",
+    "startTest": "Test scene",
+    "stop": "Stop",
+    "stopCamera": "Stop camera",
+    "testBadge": "TEST",
+    "privacyShort": "480p · 15 fps · Max 10s RAM buffer · Zero upload",
+    "now": "Now",
+    "prevFrame": "Previous frame",
+    "nextFrame": "Next frame",
+    "timelineLabel": "Frame timeline",
+    "pause": "Pause",
+    "resume": "Resume",
+    "flip": "Flip",
+    "switchCamera": "Switch camera",
+    "mirror": "Mirror",
+    "mirrorToggle": "Mirror horizontally",
+    "zoomCycle": "Cycle zoom",
+    "resetZoom": "Reset zoom",
+    "statusFilling": "Buffering {cur} / {total}s",
+    "statusDelayed": "Delayed -{sec}s",
+    "statusPaused": "Paused -{sec}s",
+    "toastDelay": "Delay set to {sec}s",
+    "toastMirrorOn": "Mirror on",
+    "toastMirrorOff": "Mirror off",
+    "toastFrontCam": "Front camera",
+    "toastRearCam": "Rear camera",
+    "toastSingleCam": "Only one camera detected on this device.",
+    "toastPrefsReset": "Preferences reset",
+    "errHttps": "Live camera requires HTTPS (or localhost). Open the HTTPS site or try Test scene below.",
+    "errPermission": "Camera access was denied. Allow camera permission in browser settings, or try Test scene below.",
+    "errNoCamera": "No camera found on this device. Try Test scene below to explore all controls.",
+    "errInUse": "The camera is busy in another app or tab. Close it and try again.",
+    "errGeneric": "Could not start the camera. Retry or use Test scene below.",
+    "shareApp": "Share Delay Mirror",
+    "shareText": "Delay Mirror — a private, offline delayed camera mirror (3s / 5s / 10s).",
+    "shareDone": "Link shared.",
+    "shareCopied": "Link copied to clipboard.",
+    "shareFallback": "Copy the link below:",
+    "shareUrlLabel": "Share URL",
+    "howTitle": "How to use",
+    "howDelay": "Pick 3s, 5s, or 10s, tap Start camera, and turn around once the amber buffer bar fills. A dimmed live preview stays visible while filling so you can frame yourself first.",
+    "howScrub": "Tap Pause to freeze recent frames, then drag the timeline or use ‹ / › to inspect frame by frame.",
+    "howView": "Tap Flip for front/rear camera, Mirror to flip left and right even while paused, and Zoom (1×–3×, double-tap, wheel, or pinch) plus drag to check fine details.",
+    "howTest": "No camera here? Tap Test scene to run the offline calibration feed with a sweep clock and orientation silhouette.",
+    "howKeys": "Desktop shortcuts: Space pause/resume, ← / → step frame, 1 / 2 / 3 delay, M mirror, Z zoom, C flip camera, Esc close or reset zoom, ? help.",
+    "prefsTitle": "Preferences & memory",
+    "bufferStatusLabel": "RAM buffer",
+    "prefMirrorFrontLabel": "Mirror front camera by default",
+    "prefMirrorRearLabel": "Mirror rear camera by default",
+    "resetPrefs": "Reset preferences",
+    "privacyTitle": "Privacy & safety",
+    "privacyDetail": "Video stays strictly inside a local RAM Canvas Ring Buffer capped at 480p, 15 fps, and 10 seconds (about 5–10 MB max). Nothing is uploaded, recorded to disk, or saved to your photo library."
+  },
+  "zh-TW": {
+    "name": "繁體中文",
+    "appName": "延遲鏡子",
+    "pastTitle": "歷史版本",
+    "pastCurrent": "目前版本",
+    "pastHint": "開啟舊版會另開分頁，版本固定、設定分開保存，不影響目前版本。也可下載單檔 HTML。",
+    "openPast": "開啟",
+    "savePast": "下載",
+    "pastAll": "顯示全部版本",
+    "pastLoading": "載入中…",
+    "pastEmpty": "目前沒有可用的舊版。",
+    "pastUnavailable": "無法載入。請確認網路連線後重新展開歷史版本。",
+    "language": "語言",
+    "auto": "自動偵測",
+    "help": "使用說明",
+    "close": "關閉",
+    "installApple": "在 Safari 點「分享」→「加入主畫面」→「加入」。",
+    "installAndroid": "在 Chrome 點「⋮」，選擇「安裝」或「加到主畫面」，再依畫面提示操作。",
+    "download": "下載離線版 HTML",
+    "browserUpdates": "連網開啟或重新載入時，瀏覽器會自動檢查並套用新版。",
+    "updates": "主畫面版只在你按「檢查更新並安裝」時更新，下次開啟時生效。",
+    "downloadHelp": "另存目前版本為離線 HTML。下載不會更新主畫面版。要用新版，請更新後再下載。",
+    "fixedVersion": "離線 HTML 即使連網也不會自動更新。想用新版時，請重新下載。",
+    "author": "TaiOne，諧音「臺灣」。希望你喜歡這些小工具，也因此多喜歡臺灣一點。",
+    "moreApps": "查看 TaiOne 的其他應用程式 ↗",
+    "checkUpdate": "檢查更新並安裝",
+    "checking": "檢查中…",
+    "latest": "已是最新版。",
+    "updated": "新版已下載，下次開啟時生效。",
+    "updateFailed": "更新失敗，請確認連線後再試。",
+    "crashMessage": "發生未預期的錯誤，可安全重設偏好並重新載入。",
+    "crashReload": "重設並重載",
+    "mirrorViewport": "延遲鏡子畫面",
+    "idleHint": "選好秒數、開啟鏡頭，轉身再轉回就能看見剛才的自己。畫面只暫存在本機記憶體，絕不上傳也不存相簿。",
+    "startCamera": "開啟鏡頭",
+    "startTest": "離線測試畫面",
+    "stop": "停止",
+    "stopCamera": "停止鏡頭",
+    "testBadge": "測試",
+    "privacyShort": "480p · 15 fps · 上限 10 秒記憶體緩衝 · 零上傳",
+    "now": "現在",
+    "prevFrame": "上一格",
+    "nextFrame": "下一格",
+    "timelineLabel": "逐格時間軸",
+    "pause": "暫停",
+    "resume": "繼續",
+    "flip": "切換鏡頭",
+    "switchCamera": "切換前後鏡頭",
+    "mirror": "鏡像",
+    "mirrorToggle": "左右鏡像翻轉",
+    "zoomCycle": "切換放大倍率",
+    "resetZoom": "重設縮放",
+    "statusFilling": "緩衝中 {cur} / {total} 秒",
+    "statusDelayed": "延遲 -{sec} 秒",
+    "statusPaused": "已暫停 -{sec} 秒",
+    "toastDelay": "已切換為延遲 {sec} 秒",
+    "toastMirrorOn": "已開啟鏡像",
+    "toastMirrorOff": "已關閉鏡像",
+    "toastFrontCam": "前鏡頭",
+    "toastRearCam": "後鏡頭",
+    "toastSingleCam": "此裝置僅偵測到一顆鏡頭。",
+    "toastPrefsReset": "已重設偏好設定",
+    "errHttps": "即時鏡頭需要 HTTPS（或 localhost）連線。請開啟正式 HTTPS 網址，或先使用下方「離線測試畫面」。",
+    "errPermission": "未取得鏡頭權限。請到瀏覽器設定允許相機存取，或先試用「離線測試畫面」。",
+    "errNoCamera": "此裝置找不到可用鏡頭，可點選「離線測試畫面」體驗所有操作。",
+    "errInUse": "鏡頭正被其他應用程式或分頁使用中，關閉後再試。",
+    "errGeneric": "無法開啟鏡頭，請重試或使用「離線測試畫面」。",
+    "shareApp": "分享延遲鏡子",
+    "shareText": "延遲鏡子 — 可離線、零上傳的 3 / 5 / 10 秒後腦勺延遲鏡子。",
+    "shareDone": "已分享連結。",
+    "shareCopied": "已複製連結。",
+    "shareFallback": "請手動複製下方網址：",
+    "shareUrlLabel": "分享網址",
+    "howTitle": "使用方式",
+    "howDelay": "選擇 3、5 或 10 秒，點「開啟鏡頭」。琥珀色緩衝條填滿期間會先顯示微暗即時畫面方便對準，填滿後轉身再轉回即可回看。",
+    "howScrub": "按「暫停」定格最近畫面，拖曳時間軸或點 ‹ / › 就能逐格回看。",
+    "howView": "用「切換鏡頭」換前後鏡、「鏡像」隨時左右翻轉（暫停時也能立刻比較），並支援 1×～3× 放大（雙擊、滾輪或雙指縮放）與拖曳平移檢查細節。",
+    "howTest": "沒有鏡頭也能點「離線測試畫面」，用掃描時鐘與正背面人偶驗證延遲、逐格與鏡像。",
+    "howKeys": "桌面快捷鍵：空白鍵暫停／繼續、← / → 逐格、1 / 2 / 3 秒數、M 鏡像、Z 縮放、C 換鏡、Esc 關閉或重設縮放、? 說明。",
+    "prefsTitle": "偏好設定與記憶體",
+    "bufferStatusLabel": "記憶體緩衝",
+    "prefMirrorFrontLabel": "前鏡頭預設左右鏡像",
+    "prefMirrorRearLabel": "後鏡頭預設左右鏡像",
+    "resetPrefs": "重設偏好設定",
+    "privacyTitle": "隱私與防閃退護欄",
+    "privacyDetail": "影像嚴格限制於本機記憶體 Canvas Ring Buffer，上限為 480p、15 fps、10 秒（約佔 5–10 MB，避免 iOS Safari 閃退）。100% 不寫入相簿、不錄檔、零上傳。"
+  },
+  "zh-CN": {
+    "name": "简体中文",
+    "appName": "延迟镜子",
+    "pastTitle": "历史版本",
+    "pastCurrent": "当前版本",
+    "pastHint": "旧版会在新标签页中打开，版本固定，设置单独保存，不影响当前版本。也可下载单个 HTML 文件。",
+    "openPast": "打开",
+    "savePast": "下载",
+    "pastAll": "显示全部版本",
+    "pastLoading": "正在加载…",
+    "pastEmpty": "暂无可用的旧版。",
+    "pastUnavailable": "加载失败。请联网后重新展开历史版本。",
+    "language": "语言",
+    "auto": "自动检测",
+    "help": "使用说明",
+    "close": "关闭",
+    "installApple": "在 Safari 中点“分享”→“添加到主屏幕”→“添加”。",
+    "installAndroid": "在 Chrome 中点按“⋮”，选择“安装”或“添加到主屏幕”，再按提示操作。",
+    "download": "下载离线版 HTML",
+    "browserUpdates": "浏览器每次打开时自动检查并更新。",
+    "updates": "主屏幕版仅在你点击“检查更新并安装”时更新，下次打开时生效。",
+    "downloadHelp": "将当前版本另存为离线 HTML。下载不会更新已安装的应用。更新后请重新下载。",
+    "fixedVersion": "离线 HTML 即使联网也不会自动更新。想用新版时，请重新下载。",
+    "author": "TaiOne，谐音“台湾”。希望你喜欢这些小工具，也因此多喜欢台湾一点。",
+    "moreApps": "查看 TaiOne 的其他应用 ↗",
+    "checkUpdate": "检查更新并安装",
+    "checking": "检查中…",
+    "latest": "已是最新版。",
+    "updated": "新版已下载，下次打开时生效。",
+    "updateFailed": "更新失败，请检查网络后重试。",
+    "crashMessage": "发生意外错误，可安全重置偏好并重新加载。",
+    "crashReload": "重置并重载",
+    "mirrorViewport": "延迟镜子画面",
+    "idleHint": "选好秒数、开启镜头，转身再转回即可看到刚才的自己。画面仅暂存在本机内存，绝不上传也不存相册。",
+    "startCamera": "开启镜头",
+    "startTest": "离线测试画面",
+    "stop": "停止",
+    "stopCamera": "停止镜头",
+    "testBadge": "测试",
+    "privacyShort": "480p · 15 fps · 上限 10 秒内存缓冲 · 零上传",
+    "now": "现在",
+    "prevFrame": "上一帧",
+    "nextFrame": "下一帧",
+    "timelineLabel": "逐帧时间轴",
+    "pause": "暂停",
+    "resume": "继续",
+    "flip": "切换镜头",
+    "switchCamera": "切换前后镜头",
+    "mirror": "镜像",
+    "mirrorToggle": "左右镜像翻转",
+    "zoomCycle": "切换放大倍率",
+    "resetZoom": "重置缩放",
+    "statusFilling": "缓冲中 {cur} / {total} 秒",
+    "statusDelayed": "延迟 -{sec} 秒",
+    "statusPaused": "已暂停 -{sec} 秒",
+    "toastDelay": "已切换为延迟 {sec} 秒",
+    "toastMirrorOn": "已开启镜像",
+    "toastMirrorOff": "已关闭镜像",
+    "toastFrontCam": "前置镜头",
+    "toastRearCam": "后置镜头",
+    "toastSingleCam": "此设备仅检测到一颗镜头。",
+    "toastPrefsReset": "已重置偏好设置",
+    "errHttps": "实时镜头需要 HTTPS（或 localhost）。请打开 HTTPS 网址，或先使用“离线测试画面”。",
+    "errPermission": "未获得镜头权限。请在浏览器设置中允许相机访问，或使用“离线测试画面”。",
+    "errNoCamera": "未检测到可用镜头，可点击“离线测试画面”体验所有功能。",
+    "errInUse": "镜头正被其他应用占用，关闭后再试。",
+    "errGeneric": "无法开启镜头，请重试或使用“离线测试画面”。",
+    "shareApp": "分享延迟镜子",
+    "shareText": "延迟镜子 — 可离线、零上传的 3 / 5 / 10 秒延迟镜子。",
+    "shareDone": "已分享链接。",
+    "shareCopied": "已复制链接。",
+    "shareFallback": "请复制下方链接：",
+    "shareUrlLabel": "分享链接",
+    "howTitle": "使用方式",
+    "howDelay": "选择 3、5 或 10 秒，点“开启镜头”。缓冲条填满期间显示微暗实时画面方便对准，满后转身即可回看。",
+    "howScrub": "点“暂停”定格画面，拖动时间轴或点 ‹ / › 逐帧回看。",
+    "howView": "用“切换镜头”换前后镜、“镜像”左右翻转（暂停时也可立即对比），并支持 1×–3× 缩放（双击、滚轮或双指缩放）及拖动平移。",
+    "howTest": "无镜头环境可点“离线测试画面”，通过扫秒时钟和正背面轮廓验证全部功能。",
+    "howKeys": "桌面快捷键：空格暂停/继续、←/→ 逐帧、1/2/3 秒数、M 镜像、Z 缩放、C 换镜、Esc 关闭/重置缩放、? 帮助。",
+    "prefsTitle": "偏好设置与内存",
+    "bufferStatusLabel": "内存缓冲",
+    "prefMirrorFrontLabel": "前置镜头默认镜像",
+    "prefMirrorRearLabel": "后置镜头默认镜像",
+    "resetPrefs": "重置偏好设置",
+    "privacyTitle": "隐私与内存安全",
+    "privacyDetail": "视频严格限制在本机内存 Canvas Ring Buffer 中，上限 480p、15 fps、10 秒（约 5–10 MB）。零上传、不录盘、不存相册。"
+  },
+  "ja": {
+    "name": "日本語",
+    "appName": "ディレイミラー",
+    "pastTitle": "バージョン履歴",
+    "pastCurrent": "現在のバージョン",
+    "pastHint": "旧版は別のタブで開きます。自動更新はなく、設定は別に保存されます。現在の版には影響しません。HTML ファイルもダウンロードできます。",
+    "openPast": "開く",
+    "savePast": "ダウンロード",
+    "pastAll": "すべてのバージョンを表示",
+    "pastLoading": "読み込み中…",
+    "pastEmpty": "利用できる旧版はありません。",
+    "pastUnavailable": "接続を確認して履歴を開き直してください。",
+    "language": "言語",
+    "auto": "自動",
+    "help": "使い方",
+    "close": "閉じる",
+    "installApple": "Safari で「共有」→「ホーム画面に追加」→「追加」。",
+    "installAndroid": "Chrome で「⋮」をタップし、「インストール」または「ホーム画面に追加」を選んで画面の指示に従います。",
+    "download": "オフライン版 HTML を保存",
+    "browserUpdates": "ブラウザでは開くたびに更新を確認します。",
+    "updates": "インストール版は「更新を確認してインストール」を押したときだけ更新され、次回起動時に反映されます。",
+    "downloadHelp": "現在の版をオフライン用 HTML として保存します。インストール版は更新されません。更新後に再度ダウンロードしてください。",
+    "fixedVersion": "HTML ファイルはオンラインでも自動更新されません。新版を使うには再度ダウンロードしてください。",
+    "author": "TaiOne は「台湾」と響きが似ています。この小さなツールを気に入って、台湾のことも少し好きになってくれたらうれしいです。",
+    "moreApps": "TaiOne の他のアプリを見る ↗",
+    "checkUpdate": "更新を確認してインストール",
+    "checking": "確認中…",
+    "latest": "最新のバージョンです。",
+    "updated": "次回起動時に新しいバージョンが適用されます。",
+    "updateFailed": "更新できませんでした。接続を確認して再試行してください。",
+    "crashMessage": "予期しないエラーが発生しました。設定をリセットして再読み込みできます。",
+    "crashReload": "リセットして再読込",
+    "mirrorViewport": "ディレイミラー画面",
+    "idleHint": "秒数を選んでカメラを開始し、振り返って戻ると少し前の自分を確認できます。映像はメモリ内のみで保存・送信されません。",
+    "startCamera": "カメラを開始",
+    "startTest": "テスト画面",
+    "stop": "停止",
+    "stopCamera": "カメラを停止",
+    "testBadge": "テスト",
+    "privacyShort": "480p・15 fps・最大 10 秒メモリ・送信ゼロ",
+    "now": "現在",
+    "prevFrame": "前のフレーム",
+    "nextFrame": "次のフレーム",
+    "timelineLabel": "タイムライン",
+    "pause": "一時停止",
+    "resume": "再生",
+    "flip": "切替",
+    "switchCamera": "カメラを切替",
+    "mirror": "反転",
+    "mirrorToggle": "左右反転",
+    "zoomCycle": "拡大率を切替",
+    "resetZoom": "倍率を戻す",
+    "statusFilling": "バッファ中 {cur} / {total}秒",
+    "statusDelayed": "遅延 -{sec}秒",
+    "statusPaused": "停止中 -{sec}秒",
+    "toastDelay": "遅延を {sec} 秒に設定",
+    "toastMirrorOn": "左右反転オン",
+    "toastMirrorOff": "左右反転オフ",
+    "toastFrontCam": "前面カメラ",
+    "toastRearCam": "背面カメラ",
+    "toastSingleCam": "カメラが 1 台のみ検出されました。",
+    "toastPrefsReset": "設定をリセットしました",
+    "errHttps": "カメラには HTTPS（または localhost）が必要です。HTTPS サイトを開くかテスト画面をお試しください。",
+    "errPermission": "カメラの使用が許可されていません。設定から許可するかテスト画面をお試しください。",
+    "errNoCamera": "カメラが見つかりません。テスト画面で操作を確認できます。",
+    "errInUse": "他のアプリでカメラが使用中です。閉じてから再試行してください。",
+    "errGeneric": "カメラを開始できませんでした。再試行するかテスト画面をお使いください。",
+    "shareApp": "ディレイミラーを共有",
+    "shareText": "ディレイミラー — オフライン対応・送信ゼロの 3/5/10 秒遅延ミラー。",
+    "shareDone": "リンクを共有しました。",
+    "shareCopied": "リンクをコピーしました。",
+    "shareFallback": "下のリンクをコピーしてください：",
+    "shareUrlLabel": "共有リンク",
+    "howTitle": "使い方",
+    "howDelay": "3・5・10 秒を選び、カメラを開始します。バッファ中も位置合わせ用の暗いライブ映像が表示されます。",
+    "howScrub": "一時停止で映像を止め、スライダーや ‹ / › で 1 フレームずつ確認できます。",
+    "howView": "カメラ切替、一時停止中でも使える左右反転、1×〜3× ズーム（ダブルタップ・ホイール・ピンチ）とドラッグ移動に対応します。",
+    "howTest": "カメラがない場合はテスト画面で時計とシルエットを使い動作確認できます。",
+    "howKeys": "ショートカット: Space 一時停止、←/→ コマ送り、1/2/3 秒数、M 反転、Z ズーム、C カメラ切替、Esc 閉じる/倍率リセット、? ヘルプ。",
+    "prefsTitle": "設定とメモリ",
+    "bufferStatusLabel": "メモリバッファ",
+    "prefMirrorFrontLabel": "前面カメラを既定で左右反転",
+    "prefMirrorRearLabel": "背面カメラを既定で左右反転",
+    "resetPrefs": "設定をリセット",
+    "privacyTitle": "プライバシーと安全性",
+    "privacyDetail": "映像は 480p・15 fps・最大 10 秒（約 5〜10 MB）のローカルメモリにのみ保持され、写真アプリへの保存や外部送信は一切ありません。"
+  },
+  "ko": {
+    "name": "한국어",
+    "appName": "지연 거울",
+    "pastTitle": "버전 기록",
+    "pastCurrent": "현재 버전",
+    "pastHint": "이전 버전은 새 탭에서 열리며 자동으로 업데이트되지 않습니다. 설정은 별도로 저장되며 현재 버전에는 영향을 주지 않습니다. HTML 파일도 받을 수 있습니다.",
+    "openPast": "열기",
+    "savePast": "다운로드",
+    "pastAll": "모든 버전 표시",
+    "pastLoading": "불러오는 중…",
+    "pastEmpty": "사용 가능한 이전 버전이 없습니다.",
+    "pastUnavailable": "인터넷 연결을 확인하고 버전 기록을 다시 여세요.",
+    "language": "언어",
+    "auto": "자동",
+    "help": "도움말",
+    "close": "닫기",
+    "installApple": "Safari에서 공유 → 홈 화면에 추가 → 추가를 탭하세요.",
+    "installAndroid": "Chrome에서 ⋮ 메뉴를 열고 설치 또는 홈 화면에 추가를 선택한 다음 화면 안내를 따르세요.",
+    "download": "오프라인 HTML 다운로드",
+    "browserUpdates": "브라우저에서는 열 때마다 업데이트를 확인합니다.",
+    "updates": "설치된 앱은 ‘업데이트 확인 및 설치’를 누를 때만 업데이트됩니다. 다음 실행부터 적용됩니다.",
+    "downloadHelp": "현재 버전을 오프라인 HTML로 저장합니다. 설치된 앱은 업데이트되지 않습니다. 업데이트 후 다시 다운로드하세요.",
+    "fixedVersion": "HTML 파일은 인터넷에 연결해도 자동으로 업데이트되지 않습니다. 새 버전은 다시 다운로드하세요.",
+    "author": "TaiOne은 대만의 영어 이름인 Taiwan과 발음이 비슷해요. 이 작은 도구들이 마음에 드셨다면 대만도 조금 더 좋아해 주시면 좋겠어요.",
+    "moreApps": "TaiOne의 다른 앱 보기 ↗",
+    "checkUpdate": "업데이트 확인 및 설치",
+    "checking": "확인 중…",
+    "latest": "최신 버전입니다.",
+    "updated": "새 버전은 다음에 열 때 적용됩니다.",
+    "updateFailed": "업데이트에 실패했습니다. 연결을 확인하고 다시 시도하세요.",
+    "crashMessage": "예기치 않은 오류가 발생했습니다. 설정을 초기화하고 다시 불러올 수 있습니다.",
+    "crashReload": "초기화 및 새로고침",
+    "mirrorViewport": "지연 거울 화면",
+    "idleHint": "지연 시간을 고르고 카메라를 켠 뒤 돌아섰다가 다시 보세요. 영상은 기기 메모리에만 잠시 유지되며 저장·업로드되지 않습니다.",
+    "startCamera": "카메라 시작",
+    "startTest": "테스트 화면",
+    "stop": "중지",
+    "stopCamera": "카메라 중지",
+    "testBadge": "테스트",
+    "privacyShort": "480p · 15 fps · 최대 10초 메모리 · 업로드 없음",
+    "now": "현재",
+    "prevFrame": "이전 프레임",
+    "nextFrame": "다음 프레임",
+    "timelineLabel": "타임라인",
+    "pause": "일시정지",
+    "resume": "재생",
+    "flip": "전환",
+    "switchCamera": "카메라 전환",
+    "mirror": "반전",
+    "mirrorToggle": "좌우 반전",
+    "zoomCycle": "확대 전환",
+    "resetZoom": "확대 초기화",
+    "statusFilling": "버퍼링 {cur} / {total}초",
+    "statusDelayed": "지연 -{sec}초",
+    "statusPaused": "정지 -{sec}초",
+    "toastDelay": "지연 {sec}초 설정됨",
+    "toastMirrorOn": "좌우 반전 켜짐",
+    "toastMirrorOff": "좌우 반전 꺼짐",
+    "toastFrontCam": "전면 카메라",
+    "toastRearCam": "후면 카메라",
+    "toastSingleCam": "카메라가 1개만 감지되었습니다.",
+    "toastPrefsReset": "설정이 초기화되었습니다",
+    "errHttps": "카메라는 HTTPS(또는 localhost)가 필요합니다. HTTPS로 열거나 테스트 화면을 사용하세요.",
+    "errPermission": "카메라 권한이 거부되었습니다. 설정에서 허용하거나 테스트 화면을 사용하세요.",
+    "errNoCamera": "카메라를 찾을 수 없습니다. 테스트 화면으로 모든 기능을 체험할 수 있습니다.",
+    "errInUse": "다른 앱에서 카메라를 사용 중입니다. 종료 후 다시 시도하세요.",
+    "errGeneric": "카메라를 시작할 수 없습니다. 다시 시도하거나 테스트 화면을 사용하세요.",
+    "shareApp": "지연 거울 공유",
+    "shareText": "지연 거울 — 오프라인·무업로드 3/5/10초 지연 거울.",
+    "shareDone": "링크를 공유했습니다.",
+    "shareCopied": "링크를 복사했습니다.",
+    "shareFallback": "아래 링크를 복사하세요:",
+    "shareUrlLabel": "공유 링크",
+    "howTitle": "사용 방법",
+    "howDelay": "3초·5초·10초를 선택하고 카메라를 시작하세요. 버퍼가 채워지는 동안 어두운 실시간 미리보기로 위치를 맞출 수 있습니다.",
+    "howScrub": "일시정지 후 타임라인이나 ‹ / › 버튼으로 프레임 단위로 확인하세요.",
+    "howView": "전후면 전환, 정지 상태에서도 가능한 좌우 반전, 1×–3× 확대(두 번 탭·휠·핀치)와 드래그 이동을 지원합니다.",
+    "howTest": "카메라가 없으면 테스트 화면의 시계와 실루엣으로 모든 기능을 확인할 수 있습니다.",
+    "howKeys": "단축키: Space 정지/재생, ←/→ 프레임, 1/2/3 초, M 반전, Z 확대, C 카메라 전환, Esc 닫기/확대 해제, ? 도움말.",
+    "prefsTitle": "설정 및 메모리",
+    "bufferStatusLabel": "메모리 버퍼",
+    "prefMirrorFrontLabel": "전면 카메라 기본 좌우 반전",
+    "prefMirrorRearLabel": "후면 카메라 기본 좌우 반전",
+    "resetPrefs": "설정 초기화",
+    "privacyTitle": "개인정보 및 안전",
+    "privacyDetail": "영상은 480p·15 fps·최대 10초(약 5–10 MB) 로컬 메모리 버퍼에만 머무르며 사진첩 저장이나 업로드를 하지 않습니다."
+  },
+  "es": {
+    "name": "Español",
+    "appName": "Espejo con retardo",
+    "pastTitle": "Historial de versiones",
+    "pastCurrent": "Versión actual",
+    "pastHint": "Abre una versión fija en otra pestaña con ajustes independientes o descarga el archivo HTML. La versión actual no cambia.",
+    "openPast": "Abrir",
+    "savePast": "Descargar",
+    "pastAll": "Ver todas las versiones",
+    "pastLoading": "Cargando…",
+    "pastEmpty": "No hay versiones anteriores disponibles.",
+    "pastUnavailable": "Comprueba la conexión y vuelve a abrir el historial.",
+    "language": "Idioma",
+    "auto": "Automático",
+    "help": "Ayuda",
+    "close": "Cerrar",
+    "installApple": "En Safari, toca Compartir → Añadir a pantalla de inicio → Añadir.",
+    "installAndroid": "En Chrome, abre el menú ⋮, elige Instalar o Añadir a la pantalla de inicio y sigue las instrucciones.",
+    "download": "Descargar HTML sin conexión",
+    "browserUpdates": "El navegador busca actualizaciones al abrir la página.",
+    "updates": "Para actualizar la aplicación instalada, pulsa «Buscar e instalar actualizaciones». El cambio se aplicará al volver a abrirla.",
+    "downloadHelp": "Guarda la versión actual como HTML sin conexión. La descarga no actualiza la aplicación instalada. Vuelve a descargar el archivo tras actualizar.",
+    "fixedVersion": "El archivo HTML no se actualiza automáticamente, ni siquiera con conexión. Vuelve a descargarlo para obtener una versión nueva.",
+    "author": "TaiOne suena a Taiwán. Si te gustan estas pequeñas herramientas, espero que también le tomes un poco más de cariño a Taiwán.",
+    "moreApps": "Ver más apps de TaiOne ↗",
+    "checkUpdate": "Buscar e instalar actualizaciones",
+    "checking": "Buscando…",
+    "latest": "Ya tienes la última versión.",
+    "updated": "La actualización se aplicará la próxima vez que abras la aplicación.",
+    "updateFailed": "No se pudo actualizar. Comprueba la conexión y vuelve a intentarlo.",
+    "crashMessage": "Algo salió mal. Puedes restablecer las preferencias y recargar.",
+    "crashReload": "Restablecer y recargar",
+    "mirrorViewport": "Vista del espejo con retardo",
+    "idleHint": "Elige un retardo, inicia la cámara y date la vuelta. El vídeo solo permanece en la memoria local, nunca se sube ni se guarda.",
+    "startCamera": "Iniciar cámara",
+    "startTest": "Escena de prueba",
+    "stop": "Detener",
+    "stopCamera": "Detener cámara",
+    "testBadge": "PRUEBA",
+    "privacyShort": "480p · 15 fps · Máx. 10 s en RAM · Sin subidas",
+    "now": "Ahora",
+    "prevFrame": "Fotograma anterior",
+    "nextFrame": "Fotograma siguiente",
+    "timelineLabel": "Línea de tiempo",
+    "pause": "Pausa",
+    "resume": "Reanudar",
+    "flip": "Girar",
+    "switchCamera": "Cambiar cámara",
+    "mirror": "Espejo",
+    "mirrorToggle": "Reflejar horizontalmente",
+    "zoomCycle": "Cambiar zoom",
+    "resetZoom": "Restablecer zoom",
+    "statusFilling": "Cargando {cur} / {total} s",
+    "statusDelayed": "Retardo -{sec} s",
+    "statusPaused": "Pausa -{sec} s",
+    "toastDelay": "Retardo: {sec} s",
+    "toastMirrorOn": "Espejo activado",
+    "toastMirrorOff": "Espejo desactivado",
+    "toastFrontCam": "Cámara frontal",
+    "toastRearCam": "Cámara trasera",
+    "toastSingleCam": "Solo se detectó una cámara.",
+    "toastPrefsReset": "Preferencias restablecidas",
+    "errHttps": "La cámara requiere HTTPS (o localhost). Usa el sitio HTTPS o la escena de prueba.",
+    "errPermission": "Permiso de cámara denegado. Permítelo en los ajustes o usa la escena de prueba.",
+    "errNoCamera": "No se encontró ninguna cámara. Prueba la escena de prueba.",
+    "errInUse": "La cámara está en uso por otra aplicación. Ciérrala y reintenta.",
+    "errGeneric": "No se pudo iniciar la cámara. Reintenta o usa la escena de prueba.",
+    "shareApp": "Compartir Espejo con retardo",
+    "shareText": "Espejo con retardo — espejo privado y sin conexión de 3/5/10 s.",
+    "shareDone": "Enlace compartido.",
+    "shareCopied": "Enlace copiado.",
+    "shareFallback": "Copia el enlace:",
+    "shareUrlLabel": "URL para compartir",
+    "howTitle": "Cómo usar",
+    "howDelay": "Elige 3 s, 5 s o 10 s y pulsa Iniciar cámara. Mientras se llena el búfer verás una vista previa tenue para encuadrarte.",
+    "howScrub": "Pulsa Pausa para congelar la imagen y arrastra la barra o usa ‹ / › fotograma a fotograma.",
+    "howView": "Cambia cámara, refleja incluso en pausa y usa zoom (1×–3×, doble toque, rueda o pellizco) con arrastre.",
+    "howTest": "Sin cámara, pulsa Escena de prueba para verificar retardo, fotogramas y espejo.",
+    "howKeys": "Atajos: Espacio pausa, ←/→ fotograma, 1/2/3 retardo, M espejo, Z zoom, C cámara, Esc cerrar/zoom, ? ayuda.",
+    "prefsTitle": "Preferencias y memoria",
+    "bufferStatusLabel": "Búfer RAM",
+    "prefMirrorFrontLabel": "Reflejar cámara frontal por defecto",
+    "prefMirrorRearLabel": "Reflejar cámara trasera por defecto",
+    "resetPrefs": "Restablecer preferencias",
+    "privacyTitle": "Privacidad y seguridad",
+    "privacyDetail": "El vídeo queda solo en un búfer circular en RAM limitado a 480p, 15 fps y 10 s (aprox. 5–10 MB). Cero subidas y nada en tu galería."
+  },
+  "pt": {
+    "name": "Português",
+    "appName": "Espelho com atraso",
+    "pastTitle": "Histórico de versões",
+    "pastCurrent": "Versão atual",
+    "pastHint": "Abra uma versão fixa em outra aba com configurações separadas ou baixe o arquivo HTML. A versão atual não muda.",
+    "openPast": "Abrir",
+    "savePast": "Baixar",
+    "pastAll": "Ver todas as versões",
+    "pastLoading": "Carregando…",
+    "pastEmpty": "Não há versões anteriores disponíveis.",
+    "pastUnavailable": "Confira a conexão e abra o histórico novamente.",
+    "language": "Idioma",
+    "auto": "Automático",
+    "help": "Ajuda",
+    "close": "Fechar",
+    "installApple": "No Safari, toque em Compartilhar → Adicionar à Tela de Início → Adicionar.",
+    "installAndroid": "No Chrome, abra o menu ⋮, escolha Instalar ou Adicionar à tela inicial e siga as instruções.",
+    "download": "Baixar HTML para uso offline",
+    "browserUpdates": "O navegador procura atualizações ao abrir a página.",
+    "updates": "Para atualizar o aplicativo instalado, toque em “Verificar e instalar atualizações”. A nova versão será usada na próxima abertura.",
+    "downloadHelp": "Salva a versão atual como HTML offline. O download não atualiza o aplicativo instalado. Baixe o arquivo novamente após atualizar.",
+    "fixedVersion": "O arquivo HTML não se atualiza sozinho, mesmo com internet. Baixe-o novamente para obter uma versão mais recente.",
+    "author": "TaiOne soa como Taiwan. Se você gostar destas pequenas ferramentas, espero que goste um pouquinho mais de Taiwan também.",
+    "moreApps": "Ver mais apps de TaiOne ↗",
+    "checkUpdate": "Verificar e instalar atualizações",
+    "checking": "Verificando…",
+    "latest": "Você já tem a versão mais recente.",
+    "updated": "A nova versão será aplicada na próxima vez que abrir o app.",
+    "updateFailed": "Falha ao atualizar. Confira a conexão e tente novamente.",
+    "crashMessage": "Algo deu errado. Você pode redefinir as preferências e recarregar.",
+    "crashReload": "Redefinir e recarregar",
+    "mirrorViewport": "Visor do espelho com atraso",
+    "idleHint": "Escolha o atraso, ligue a câmera e vire-se. Os quadros ficam apenas na memória local, sem envio nem salvamento.",
+    "startCamera": "Iniciar câmera",
+    "startTest": "Cena de teste",
+    "stop": "Parar",
+    "stopCamera": "Parar câmera",
+    "testBadge": "TESTE",
+    "privacyShort": "480p · 15 fps · Máx. 10 s em RAM · Sem envio",
+    "now": "Agora",
+    "prevFrame": "Quadro anterior",
+    "nextFrame": "Próximo quadro",
+    "timelineLabel": "Linha do tempo",
+    "pause": "Pausar",
+    "resume": "Retomar",
+    "flip": "Trocar",
+    "switchCamera": "Trocar câmera",
+    "mirror": "Espelhar",
+    "mirrorToggle": "Inverter horizontalmente",
+    "zoomCycle": "Alternar zoom",
+    "resetZoom": "Redefinir zoom",
+    "statusFilling": "Preenchendo {cur} / {total} s",
+    "statusDelayed": "Atraso -{sec} s",
+    "statusPaused": "Pausado -{sec} s",
+    "toastDelay": "Atraso: {sec} s",
+    "toastMirrorOn": "Espelho ligado",
+    "toastMirrorOff": "Espelho desligado",
+    "toastFrontCam": "Câmera frontal",
+    "toastRearCam": "Câmera traseira",
+    "toastSingleCam": "Apenas uma câmera detectada.",
+    "toastPrefsReset": "Preferências redefinidas",
+    "errHttps": "A câmera exige HTTPS (ou localhost). Abra o endereço HTTPS ou use a cena de teste.",
+    "errPermission": "Permissão negada. Libere a câmera nas configurações ou use a cena de teste.",
+    "errNoCamera": "Nenhuma câmera encontrada. Use a cena de teste.",
+    "errInUse": "A câmera está em uso por outro app. Feche-o e tente novamente.",
+    "errGeneric": "Não foi possível iniciar a câmera. Use a cena de teste.",
+    "shareApp": "Compartilhar Espelho com atraso",
+    "shareText": "Espelho com atraso — espelho offline e privado de 3/5/10 s.",
+    "shareDone": "Link compartilhado.",
+    "shareCopied": "Link copiado.",
+    "shareFallback": "Copie o link abaixo:",
+    "shareUrlLabel": "Link para compartilhar",
+    "howTitle": "Como usar",
+    "howDelay": "Escolha 3 s, 5 s ou 10 s e toque em Iniciar câmera. Uma prévia escurecida ajuda a enquadrar enquanto o buffer enche.",
+    "howScrub": "Pause para congelar os quadros recentes e arraste a barra ou use ‹ / › quadro a quadro.",
+    "howView": "Troque a câmera, espelhe mesmo pausado e use zoom (1×–3×, toque duplo, roda ou pinça) com arraste.",
+    "howTest": "Sem câmera, use a Cena de teste para conferir atraso, quadros e espelho.",
+    "howKeys": "Atalhos: Espaço pausa, ←/→ quadro, 1/2/3 atraso, M espelho, Z zoom, C câmera, Esc fechar/zoom, ? ajuda.",
+    "prefsTitle": "Preferências e memória",
+    "bufferStatusLabel": "Buffer RAM",
+    "prefMirrorFrontLabel": "Espelhar câmera frontal por padrão",
+    "prefMirrorRearLabel": "Espelhar câmera traseira por padrão",
+    "resetPrefs": "Redefinir preferências",
+    "privacyTitle": "Privacidade e segurança",
+    "privacyDetail": "O vídeo fica apenas em RAM (480p, 15 fps, máx. 10 s, cerca de 5–10 MB). Sem uploads e sem salvar na galeria."
+  },
+  "fr": {
+    "name": "Français",
+    "appName": "Miroir différé",
+    "pastTitle": "Historique des versions",
+    "pastCurrent": "Version actuelle",
+    "pastHint": "Ouvrez une version fixe dans un nouvel onglet avec ses propres réglages ou téléchargez le fichier HTML. La version actuelle reste inchangée.",
+    "openPast": "Ouvrir",
+    "savePast": "Télécharger",
+    "pastAll": "Voir toutes les versions",
+    "pastLoading": "Chargement…",
+    "pastEmpty": "Aucune version antérieure disponible.",
+    "pastUnavailable": "Vérifiez votre connexion et rouvrez l’historique.",
+    "language": "Langue",
+    "auto": "Automatique",
+    "help": "Aide",
+    "close": "Fermer",
+    "installApple": "Dans Safari, touchez Partager → Sur l’écran d’accueil → Ajouter.",
+    "installAndroid": "Dans Chrome, ouvrez le menu ⋮, choisissez Installer ou Ajouter à l’écran d’accueil, puis suivez les instructions.",
+    "download": "Télécharger le fichier HTML hors ligne",
+    "browserUpdates": "Le navigateur recherche les mises à jour à chaque ouverture.",
+    "updates": "Pour mettre à jour l’application installée, choisissez « Rechercher et installer les mises à jour ». La mise à jour prendra effet à la prochaine ouverture.",
+    "downloadHelp": "Enregistre la version actuelle en HTML hors ligne sans mettre à jour l’application installée. Téléchargez à nouveau le fichier après la mise à jour.",
+    "fixedVersion": "Le fichier HTML ne se met jamais à jour automatiquement, même en ligne. Téléchargez-le à nouveau pour obtenir une version plus récente.",
+    "author": "TaiOne se prononce presque comme Taïwan. Si ces petits outils vous plaisent, j’espère qu’ils vous feront aimer Taïwan un peu plus.",
+    "moreApps": "Voir plus d’applis TaiOne ↗",
+    "checkUpdate": "Rechercher et installer les mises à jour",
+    "checking": "Vérification…",
+    "latest": "La version est à jour.",
+    "updated": "La mise à jour s’appliquera à la prochaine ouverture.",
+    "updateFailed": "Échec de la mise à jour. Vérifiez la connexion et réessayez.",
+    "crashMessage": "Une erreur est survenue. Vous pouvez réinitialiser les préférences et recharger.",
+    "crashReload": "Réinitialiser",
+    "mirrorViewport": "Vue du miroir différé",
+    "idleHint": "Choisissez un délai, activez la caméra et tournez-vous. Les images restent uniquement en mémoire vive, sans envoi ni enregistrement.",
+    "startCamera": "Activer la caméra",
+    "startTest": "Scène de test",
+    "stop": "Arrêter",
+    "stopCamera": "Arrêter la caméra",
+    "testBadge": "TEST",
+    "privacyShort": "480p · 15 ips · Max 10 s RAM · Zéro envoi",
+    "now": "Maintenant",
+    "prevFrame": "Image précédente",
+    "nextFrame": "Image suivante",
+    "timelineLabel": "Chronologie",
+    "pause": "Pause",
+    "resume": "Reprendre",
+    "flip": "Changer",
+    "switchCamera": "Changer de caméra",
+    "mirror": "Miroir",
+    "mirrorToggle": "Inverser gauche/droite",
+    "zoomCycle": "Changer le zoom",
+    "resetZoom": "Réinitialiser le zoom",
+    "statusFilling": "Tampon {cur} / {total} s",
+    "statusDelayed": "Différé -{sec} s",
+    "statusPaused": "Pause -{sec} s",
+    "toastDelay": "Délai : {sec} s",
+    "toastMirrorOn": "Miroir activé",
+    "toastMirrorOff": "Miroir désactivé",
+    "toastFrontCam": "Caméra avant",
+    "toastRearCam": "Caméra arrière",
+    "toastSingleCam": "Une seule caméra détectée.",
+    "toastPrefsReset": "Préférences réinitialisées",
+    "errHttps": "La caméra nécessite HTTPS (ou localhost). Ouvrez le site HTTPS ou essayez la scène de test.",
+    "errPermission": "Accès caméra refusé. Autorisez-le dans les réglages ou utilisez la scène de test.",
+    "errNoCamera": "Aucune caméra détectée. Essayez la scène de test.",
+    "errInUse": "La caméra est déjà utilisée par une autre appli.",
+    "errGeneric": "Impossible d’activer la caméra. Essayez la scène de test.",
+    "shareApp": "Partager Miroir différé",
+    "shareText": "Miroir différé — miroir hors ligne et privé 3/5/10 s.",
+    "shareDone": "Lien partagé.",
+    "shareCopied": "Lien copié.",
+    "shareFallback": "Copiez le lien ci-dessous :",
+    "shareUrlLabel": "Lien de partage",
+    "howTitle": "Mode d’emploi",
+    "howDelay": "Choisissez 3 s, 5 s ou 10 s et activez la caméra. Un aperçu atténué permet de se cadrer pendant le remplissage.",
+    "howScrub": "Mettez en pause puis utilisez le curseur ou ‹ / › image par image.",
+    "howView": "Changez de caméra, inversez même en pause et zoomez (1×–3×, double-tap, molette ou pincement) avec déplacement.",
+    "howTest": "Sans caméra, lancez la Scène de test pour vérifier le délai et le miroir.",
+    "howKeys": "Raccourcis : Espace pause, ←/→ image, 1/2/3 délai, M miroir, Z zoom, C caméra, Échap fermer/zoom, ? aide.",
+    "prefsTitle": "Préférences et mémoire",
+    "bufferStatusLabel": "Tampon RAM",
+    "prefMirrorFrontLabel": "Inverser la caméra avant par défaut",
+    "prefMirrorRearLabel": "Inverser la caméra arrière par défaut",
+    "resetPrefs": "Réinitialiser les préférences",
+    "privacyTitle": "Confidentialité et sécurité",
+    "privacyDetail": "La vidéo reste dans un tampon RAM circulaire limité à 480p, 15 ips et 10 s (environ 5–10 Mo). Aucun envoi ni ajout aux photos."
+  },
+  "de": {
+    "name": "Deutsch",
+    "appName": "Verzögerter Spiegel",
+    "pastTitle": "Versionsverlauf",
+    "pastCurrent": "Aktuelle Version",
+    "pastHint": "Öffne eine feste Version mit eigenen Einstellungen in einem neuen Tab oder lade die HTML-Datei herunter. Die aktuelle Version bleibt unverändert.",
+    "openPast": "Öffnen",
+    "savePast": "Herunterladen",
+    "pastAll": "Alle Versionen anzeigen",
+    "pastLoading": "Wird geladen…",
+    "pastEmpty": "Keine älteren Versionen verfügbar.",
+    "pastUnavailable": "Prüfe die Internetverbindung und öffne den Versionsverlauf erneut.",
+    "language": "Sprache",
+    "auto": "Automatisch",
+    "help": "Hilfe",
+    "close": "Schließen",
+    "installApple": "In Safari auf Teilen → Zum Home-Bildschirm → Hinzufügen tippen.",
+    "installAndroid": "Öffne in Chrome das Menü ⋮, wähle „Installieren“ oder „Zum Startbildschirm hinzufügen“ und folge den Anweisungen.",
+    "download": "HTML für die Offline-Nutzung laden",
+    "browserUpdates": "Der Browser sucht bei jedem Öffnen nach Updates.",
+    "updates": "Zum Aktualisieren der installierten App „Updates suchen und installieren“ wählen. Die neue Version wird beim nächsten Öffnen aktiv.",
+    "downloadHelp": "Speichert die aktuelle Version als Offline-HTML. Die installierte App bleibt unverändert. Nach einem Update die Datei erneut herunterladen.",
+    "fixedVersion": "Die HTML-Datei wird auch mit Internetverbindung nicht automatisch aktualisiert. Lade sie für eine neuere Version erneut herunter.",
+    "author": "TaiOne klingt wie Taiwan. Wenn dir diese kleinen Helfer gefallen, hoffe ich, dass dir auch Taiwan ein wenig mehr ans Herz wächst.",
+    "moreApps": "Weitere Apps von TaiOne ↗",
+    "checkUpdate": "Updates suchen und installieren",
+    "checking": "Suche läuft…",
+    "latest": "Die Version ist aktuell.",
+    "updated": "Das Update wird beim nächsten Öffnen wirksam.",
+    "updateFailed": "Update fehlgeschlagen. Prüfe die Verbindung und versuche es erneut.",
+    "crashMessage": "Etwas ist schiefgelaufen. Einstellungen können sicher zurückgesetzt werden.",
+    "crashReload": "Zurücksetzen",
+    "mirrorViewport": "Verzögerte Spiegelansicht",
+    "idleHint": "Verzögerung wählen, Kamera starten und umdrehen. Frames bleiben nur im Arbeitsspeicher – kein Upload, keine Speicherung.",
+    "startCamera": "Kamera starten",
+    "startTest": "Testszene",
+    "stop": "Stopp",
+    "stopCamera": "Kamera stoppen",
+    "testBadge": "TEST",
+    "privacyShort": "480p · 15 fps · Max. 10 s RAM · Kein Upload",
+    "now": "Jetzt",
+    "prevFrame": "Vorheriges Bild",
+    "nextFrame": "Nächstes Bild",
+    "timelineLabel": "Zeitleiste",
+    "pause": "Pause",
+    "resume": "Weiter",
+    "flip": "Wechseln",
+    "switchCamera": "Kamera wechseln",
+    "mirror": "Spiegeln",
+    "mirrorToggle": "Horizontal spiegeln",
+    "zoomCycle": "Zoom umschalten",
+    "resetZoom": "Zoom zurücksetzen",
+    "statusFilling": "Puffer {cur} / {total} s",
+    "statusDelayed": "Verzögert -{sec} s",
+    "statusPaused": "Pausiert -{sec} s",
+    "toastDelay": "Verzögerung: {sec} s",
+    "toastMirrorOn": "Spiegelung an",
+    "toastMirrorOff": "Spiegelung aus",
+    "toastFrontCam": "Frontkamera",
+    "toastRearCam": "Rückkamera",
+    "toastSingleCam": "Nur eine Kamera erkannt.",
+    "toastPrefsReset": "Einstellungen zurückgesetzt",
+    "errHttps": "Live-Kamera benötigt HTTPS (oder localhost). Nutze HTTPS oder die Testszene.",
+    "errPermission": "Kamerazugriff verweigert. In den Einstellungen erlauben oder Testszene starten.",
+    "errNoCamera": "Keine Kamera gefunden. Nutze die Testszene.",
+    "errInUse": "Die Kamera wird von einer anderen App genutzt.",
+    "errGeneric": "Kamera konnte nicht gestartet werden. Nutze die Testszene.",
+    "shareApp": "Verzögerten Spiegel teilen",
+    "shareText": "Verzögerter Spiegel — privater Offline-Spiegel mit 3/5/10 s Verzögerung.",
+    "shareDone": "Link geteilt.",
+    "shareCopied": "Link kopiert.",
+    "shareFallback": "Link unten kopieren:",
+    "shareUrlLabel": "Teilen-URL",
+    "howTitle": "Bedienung",
+    "howDelay": "Wähle 3 s, 5 s oder 10 s und starte die Kamera. Eine abgedunkelte Live-Vorschau hilft beim Ausrichten.",
+    "howScrub": "Mit Pause anhalten und über Regler oder ‹ / › Bild für Bild prüfen.",
+    "howView": "Kamera wechseln, auch in Pause spiegeln und per 1×–3× Zoom (Doppeltipp, Mausrad, Pinch) plus Ziehen vergrößern.",
+    "howTest": "Ohne Kamera startet Testszene eine Offline-Kalibrierungsansicht.",
+    "howKeys": "Tasten: Leertaste Pause, ←/→ Bild, 1/2/3 Sekunden, M Spiegeln, Z Zoom, C Kamera, Esc Schließen/Zoom, ? Hilfe.",
+    "prefsTitle": "Einstellungen & Speicher",
+    "bufferStatusLabel": "RAM-Puffer",
+    "prefMirrorFrontLabel": "Frontkamera standardmäßig spiegeln",
+    "prefMirrorRearLabel": "Rückkamera standardmäßig spiegeln",
+    "resetPrefs": "Einstellungen zurücksetzen",
+    "privacyTitle": "Datenschutz & Sicherheit",
+    "privacyDetail": "Video bleibt strikt im lokalen RAM-Ringpuffer (480p, 15 fps, max. 10 s, ca. 5–10 MB). Kein Upload, kein Foto-Speicher."
+  },
+  "it": {
+    "name": "Italiano",
+    "appName": "Specchio ritardato",
+    "pastTitle": "Cronologia versioni",
+    "pastCurrent": "Versione attuale",
+    "pastHint": "Apri una versione fissa in una nuova scheda con impostazioni separate o scarica il file HTML. La versione attuale non cambia.",
+    "openPast": "Apri",
+    "savePast": "Scarica",
+    "pastAll": "Mostra tutte le versioni",
+    "pastLoading": "Caricamento…",
+    "pastEmpty": "Nessuna versione precedente disponibile.",
+    "pastUnavailable": "Controlla la connessione e riapri la cronologia.",
+    "language": "Lingua",
+    "auto": "Automatica",
+    "help": "Guida",
+    "close": "Chiudi",
+    "installApple": "In Safari tocca Condividi → Aggiungi alla schermata Home → Aggiungi.",
+    "installAndroid": "In Chrome, apri il menu ⋮, scegli Installa o Aggiungi a schermata Home e segui le istruzioni.",
+    "download": "Scarica HTML per l’uso offline",
+    "browserUpdates": "Il browser cerca aggiornamenti a ogni apertura.",
+    "updates": "Per aggiornare l’app installata, seleziona «Cerca e installa aggiornamenti». La nuova versione sarà attiva alla prossima apertura.",
+    "downloadHelp": "Salva la versione attuale come HTML offline senza aggiornare l’app installata. Scarica di nuovo il file dopo l’aggiornamento.",
+    "fixedVersion": "Il file HTML non si aggiorna da solo, nemmeno online. Scaricalo di nuovo per ottenere una versione più recente.",
+    "author": "TaiOne suona come Taiwan. Se questi piccoli strumenti ti piacciono, spero che ti facciano amare un po’ di più anche Taiwan.",
+    "moreApps": "Altre app di TaiOne ↗",
+    "checkUpdate": "Cerca e installa aggiornamenti",
+    "checking": "Verifica in corso…",
+    "latest": "Hai già la versione più recente.",
+    "updated": "L’aggiornamento sarà applicato alla prossima apertura.",
+    "updateFailed": "Aggiornamento non riuscito. Verifica la connessione e riprova.",
+    "crashMessage": "Si è verificato un errore. Puoi reimpostare le preferenze e ricaricare.",
+    "crashReload": "Reimposta",
+    "mirrorViewport": "Vista specchio ritardato",
+    "idleHint": "Scegli il ritardo, avvia la fotocamera e girati. I fotogrammi restano solo in RAM, senza caricamenti né salvataggi.",
+    "startCamera": "Avvia fotocamera",
+    "startTest": "Scena di prova",
+    "stop": "Ferma",
+    "stopCamera": "Ferma fotocamera",
+    "testBadge": "TEST",
+    "privacyShort": "480p · 15 fps · Max 10 s RAM · Zero invii",
+    "now": "Ora",
+    "prevFrame": "Fotogramma precedente",
+    "nextFrame": "Fotogramma successivo",
+    "timelineLabel": "Sequenza fotogrammi",
+    "pause": "Pausa",
+    "resume": "Riprendi",
+    "flip": "Cambia",
+    "switchCamera": "Cambia fotocamera",
+    "mirror": "Specchia",
+    "mirrorToggle": "Specchia orizzontalmente",
+    "zoomCycle": "Cambia zoom",
+    "resetZoom": "Reimposta zoom",
+    "statusFilling": "Buffer {cur} / {total} s",
+    "statusDelayed": "Ritardo -{sec} s",
+    "statusPaused": "Pausa -{sec} s",
+    "toastDelay": "Ritardo: {sec} s",
+    "toastMirrorOn": "Specchio attivo",
+    "toastMirrorOff": "Specchio disattivato",
+    "toastFrontCam": "Fotocamera frontale",
+    "toastRearCam": "Fotocamera posteriore",
+    "toastSingleCam": "Rilevata una sola fotocamera.",
+    "toastPrefsReset": "Preferenze reimpostate",
+    "errHttps": "La fotocamera richiede HTTPS (o localhost). Usa HTTPS o la scena di prova.",
+    "errPermission": "Accesso negato. Consenti la fotocamera o usa la scena di prova.",
+    "errNoCamera": "Nessuna fotocamera trovata. Usa la scena di prova.",
+    "errInUse": "La fotocamera è in uso in un’altra app.",
+    "errGeneric": "Impossibile avviare la fotocamera. Usa la scena di prova.",
+    "shareApp": "Condividi Specchio ritardato",
+    "shareText": "Specchio ritardato — specchio offline e privato 3/5/10 s.",
+    "shareDone": "Link condiviso.",
+    "shareCopied": "Link copiato.",
+    "shareFallback": "Copia il link qui sotto:",
+    "shareUrlLabel": "URL di condivisione",
+    "howTitle": "Come usare",
+    "howDelay": "Scegli 3 s, 5 s o 10 s e avvia la fotocamera. Durante il riempimento vedi un’anteprima attenuata.",
+    "howScrub": "Metti in pausa e trascina la barra o usa ‹ / › fotogramma per fotogramma.",
+    "howView": "Cambia fotocamera, specchia anche in pausa e usa zoom (1×–3×, doppio tocco, rotella o pizzico) con trascinamento.",
+    "howTest": "Senza fotocamera, usa Scena di prova per testare tutte le funzioni.",
+    "howKeys": "Scorciatoie: Spazio pausa, ←/→ fotogramma, 1/2/3 ritardo, M specchio, Z zoom, C fotocamera, Esc chiudi/zoom, ? guida.",
+    "prefsTitle": "Preferenze e memoria",
+    "bufferStatusLabel": "Buffer RAM",
+    "prefMirrorFrontLabel": "Specchia fotocamera frontale per impostazione predefinita",
+    "prefMirrorRearLabel": "Specchia fotocamera posteriore per impostazione predefinita",
+    "resetPrefs": "Reimposta preferenze",
+    "privacyTitle": "Privacy e sicurezza",
+    "privacyDetail": "Il video resta in un buffer circolare RAM limitato a 480p, 15 fps e 10 s (circa 5–10 MB). Nessun caricamento né salvataggio."
+  },
+  "ru": {
+    "name": "Русский",
+    "appName": "Зеркало с задержкой",
+    "pastTitle": "История версий",
+    "pastCurrent": "Текущая версия",
+    "pastHint": "Откройте версию без автообновлений в новой вкладке с отдельными настройками или скачайте HTML-файл. Текущая версия не изменится.",
+    "openPast": "Открыть",
+    "savePast": "Скачать",
+    "pastAll": "Все версии",
+    "pastLoading": "Загрузка…",
+    "pastEmpty": "Нет доступных предыдущих версий.",
+    "pastUnavailable": "Проверьте подключение и снова откройте историю версий.",
+    "language": "Язык",
+    "auto": "Автоматически",
+    "help": "Справка",
+    "close": "Закрыть",
+    "installApple": "В Safari нажмите «Поделиться» → «На экран Домой» → «Добавить».",
+    "installAndroid": "В Chrome откройте меню ⋮, выберите «Установить» или «Добавить на главный экран» и следуйте инструкциям.",
+    "download": "Скачать HTML для работы офлайн",
+    "browserUpdates": "При каждом открытии браузер проверяет обновления.",
+    "updates": "Чтобы обновить установленное приложение, нажмите «Проверить и установить обновления». Новая версия откроется при следующем запуске.",
+    "downloadHelp": "Сохраните текущую версию в автономный HTML-файл. Скачивание не обновляет установленное приложение. После обновления скачайте файл снова.",
+    "fixedVersion": "HTML-файл не обновляется автоматически даже при подключении к интернету. Чтобы получить новую версию, скачайте файл ещё раз.",
+    "author": "TaiOne созвучно слову «Тайвань». Надеюсь, если вам понравятся эти маленькие инструменты, Тайвань тоже станет вам чуточку ближе.",
+    "moreApps": "Другие приложения TaiOne ↗",
+    "checkUpdate": "Проверить и установить обновления",
+    "checking": "Проверка…",
+    "latest": "У вас последняя версия.",
+    "updated": "Новая версия будет доступна при следующем запуске.",
+    "updateFailed": "Не удалось обновить. Проверьте подключение и повторите попытку.",
+    "crashMessage": "Произошла ошибка. Можно безопасно сбросить настройки и перезагрузить.",
+    "crashReload": "Сбросить",
+    "mirrorViewport": "Экран зеркала с задержкой",
+    "idleHint": "Выберите задержку, включите камеру и повернитесь. Кадры хранятся только в памяти устройства и никуда не отправляются.",
+    "startCamera": "Включить камеру",
+    "startTest": "Тестовая сцена",
+    "stop": "Стоп",
+    "stopCamera": "Остановить камеру",
+    "testBadge": "ТЕСТ",
+    "privacyShort": "480p · 15 к/с · До 10 с в ОЗУ · Без загрузки",
+    "now": "Сейчас",
+    "prevFrame": "Предыдущий кадр",
+    "nextFrame": "Следующий кадр",
+    "timelineLabel": "Шкала кадров",
+    "pause": "Пауза",
+    "resume": "Далее",
+    "flip": "Камера",
+    "switchCamera": "Переключить камеру",
+    "mirror": "Зеркало",
+    "mirrorToggle": "Отразить по горизонтали",
+    "zoomCycle": "Масштаб",
+    "resetZoom": "Сбросить масштаб",
+    "statusFilling": "Буфер {cur} / {total} с",
+    "statusDelayed": "Задержка -{sec} с",
+    "statusPaused": "Пауза -{sec} с",
+    "toastDelay": "Задержка: {sec} с",
+    "toastMirrorOn": "Отражение вкл.",
+    "toastMirrorOff": "Отражение выкл.",
+    "toastFrontCam": "Фронтальная камера",
+    "toastRearCam": "Основная камера",
+    "toastSingleCam": "Обнаружена только одна камера.",
+    "toastPrefsReset": "Настройки сброшены",
+    "errHttps": "Камере нужен HTTPS (или localhost). Откройте HTTPS или тестовую сцену.",
+    "errPermission": "Нет доступа к камере. Разрешите доступ или используйте тестовую сцену.",
+    "errNoCamera": "Камера не найдена. Попробуйте тестовую сцену.",
+    "errInUse": "Камера занята другим приложением.",
+    "errGeneric": "Не удалось запустить камеру. Попробуйте тестовую сцену.",
+    "shareApp": "Поделиться зеркалом",
+    "shareText": "Зеркало с задержкой — приватное офлайн-зеркало 3/5/10 с.",
+    "shareDone": "Ссылка отправлена.",
+    "shareCopied": "Ссылка скопирована.",
+    "shareFallback": "Скопируйте ссылку:",
+    "shareUrlLabel": "Ссылка",
+    "howTitle": "Как пользоваться",
+    "howDelay": "Выберите 3, 5 или 10 с и включите камеру. Во время заполнения буфера видно затемнённое превью.",
+    "howScrub": "Нажмите «Пауза», чтобы зафиксировать кадры, затем двигайте ползунок или ‹ / ›.",
+    "howView": "Переключайте камеру, отражайте даже на паузе, масштабируйте 1×–3× и перетаскивайте.",
+    "howTest": "Без камеры запустите тестовую сцену с часами и силуэтом.",
+    "howKeys": "Клавиши: Пробел пауза, ←/→ кадр, 1/2/3 задержка, M отражение, Z зум, C камера, Esc закрыть/зум, ? справка.",
+    "prefsTitle": "Настройки и память",
+    "bufferStatusLabel": "Буфер ОЗУ",
+    "prefMirrorFrontLabel": "Отражать фронтальную камеру",
+    "prefMirrorRearLabel": "Отражать основную камеру",
+    "resetPrefs": "Сбросить настройки",
+    "privacyTitle": "Приватность и безопасность",
+    "privacyDetail": "Видео остаётся в кольцевом буфере ОЗУ (480p, 15 к/с, до 10 с, ~5–10 МБ). Без отправки и сохранения в галерею."
+  },
+  "tr": {
+    "name": "Türkçe",
+    "appName": "Gecikmeli Ayna",
+    "pastTitle": "Sürüm geçmişi",
+    "pastCurrent": "Geçerli sürüm",
+    "pastHint": "Ayarları ayrı tutulan sabit bir sürümü yeni sekmede açın veya HTML dosyasını indirin. Geçerli sürüm değişmez.",
+    "openPast": "Aç",
+    "savePast": "İndir",
+    "pastAll": "Tüm sürümleri göster",
+    "pastLoading": "Yükleniyor…",
+    "pastEmpty": "Önceki sürüm yok.",
+    "pastUnavailable": "Bağlantıyı kontrol edip sürüm geçmişini yeniden açın.",
+    "language": "Dil",
+    "auto": "Otomatik",
+    "help": "Yardım",
+    "close": "Kapat",
+    "installApple": "Safari’de Paylaş → Ana Ekrana Ekle → Ekle seçeneklerine dokunun.",
+    "installAndroid": "Chrome’da ⋮ menüsünü açın, Yükle veya Ana ekrana ekle seçeneğine dokunun ve talimatları izleyin.",
+    "download": "Çevrimdışı HTML dosyasını indir",
+    "browserUpdates": "Tarayıcı her açılışta güncellemeleri denetler.",
+    "updates": "Yüklü uygulamayı güncellemek için “Güncellemeleri denetle ve yükle” seçeneğine dokunun. Yeni sürüm bir sonraki açılışta etkinleşir.",
+    "downloadHelp": "Geçerli sürümü çevrimdışı HTML olarak kaydeder. Yüklü uygulama güncellenmez. Güncellemeden sonra dosyayı yeniden indirin.",
+    "fixedVersion": "HTML dosyası internete bağlıyken bile otomatik olarak güncellenmez. Yeni sürüm için dosyayı yeniden indirin.",
+    "author": "TaiOne, Tayvan gibi okunuyor. Umarım bu küçük araçları beğenir ve Tayvan’ı da biraz daha seversiniz.",
+    "moreApps": "TaiOne’ın diğer uygulamaları ↗",
+    "checkUpdate": "Güncellemeleri denetle ve yükle",
+    "checking": "Kontrol ediliyor…",
+    "latest": "Sürüm güncel.",
+    "updated": "Güncelleme bir sonraki açılışta uygulanacak.",
+    "updateFailed": "Güncelleme başarısız. Bağlantıyı kontrol edip tekrar deneyin.",
+    "crashMessage": "Bir hata oluştu. Tercihleri sıfırlayıp yeniden yükleyebilirsiniz.",
+    "crashReload": "Sıfırla ve yenile",
+    "mirrorViewport": "Gecikmeli ayna görünümü",
+    "idleHint": "Süreyi seçin, kamerayı başlatın ve arkanızı dönün. Görüntüler yalnızca bellekte tutulur, yüklenmez veya kaydedilmez.",
+    "startCamera": "Kamerayı başlat",
+    "startTest": "Test sahnesi",
+    "stop": "Durdur",
+    "stopCamera": "Kamerayı durdur",
+    "testBadge": "TEST",
+    "privacyShort": "480p · 15 fps · Maks. 10 sn RAM · Yükleme yok",
+    "now": "Şimdi",
+    "prevFrame": "Önceki kare",
+    "nextFrame": "Sonraki kare",
+    "timelineLabel": "Zaman çizelgesi",
+    "pause": "Duraklat",
+    "resume": "Sürdür",
+    "flip": "Değiştir",
+    "switchCamera": "Kamera değiştir",
+    "mirror": "Ayna",
+    "mirrorToggle": "Yatay çevir",
+    "zoomCycle": "Yakınlaştır",
+    "resetZoom": "Yakınlaştırmayı sıfırla",
+    "statusFilling": "Arabellek {cur} / {total} sn",
+    "statusDelayed": "Gecikme -{sec} sn",
+    "statusPaused": "Duraklatıldı -{sec} sn",
+    "toastDelay": "Gecikme: {sec} sn",
+    "toastMirrorOn": "Ayna açık",
+    "toastMirrorOff": "Ayna kapalı",
+    "toastFrontCam": "Ön kamera",
+    "toastRearCam": "Arka kamera",
+    "toastSingleCam": "Yalnızca bir kamera algılandı.",
+    "toastPrefsReset": "Tercihler sıfırlandı",
+    "errHttps": "Kamera HTTPS (veya localhost) gerektirir. Test sahnesini kullanabilirsiniz.",
+    "errPermission": "Kamera izni reddedildi. Ayarlardan izin verin veya test sahnesini açın.",
+    "errNoCamera": "Kamera bulunamadı. Test sahnesini deneyin.",
+    "errInUse": "Kamera başka bir uygulamada kullanılıyor.",
+    "errGeneric": "Kamera başlatılamadı. Test sahnesini deneyin.",
+    "shareApp": "Gecikmeli Ayna’yı paylaş",
+    "shareText": "Gecikmeli Ayna — çevrimdışı, gizli 3/5/10 sn gecikmeli ayna.",
+    "shareDone": "Bağlantı paylaşıldı.",
+    "shareCopied": "Bağlantı kopyalandı.",
+    "shareFallback": "Bağlantıyı kopyalayın:",
+    "shareUrlLabel": "Paylaşım bağlantısı",
+    "howTitle": "Nasıl kullanılır",
+    "howDelay": "3, 5 veya 10 sn seçin ve kamerayı başlatın. Dolarken kadraj için loş canlı önizleme görünür.",
+    "howScrub": "Duraklatıp çubuğu sürükleyin veya ‹ / › ile kare kare inceleyin.",
+    "howView": "Kamera değiştirin, duraklatınca da yatay çevirin ve 1×–3× yakınlaştırıp sürükleyin.",
+    "howTest": "Kamera yoksa çevrimdışı Test sahnesini çalıştırın.",
+    "howKeys": "Kısayollar: Boşluk duraklat, ←/→ kare, 1/2/3 süre, M ayna, Z yakınlaştır, C kamera, Esc kapat/sıfırla, ? yardım.",
+    "prefsTitle": "Tercihler ve bellek",
+    "bufferStatusLabel": "RAM arabellek",
+    "prefMirrorFrontLabel": "Ön kamerayı varsayılan olarak çevir",
+    "prefMirrorRearLabel": "Arka kamerayı varsayılan olarak çevir",
+    "resetPrefs": "Tercihleri sıfırla",
+    "privacyTitle": "Gizlilik ve güvenlik",
+    "privacyDetail": "Video 480p, 15 fps ve en fazla 10 sn (~5–10 MB) yerel RAM arabelleğinde kalır. Yükleme veya galeri kaydı yoktur."
+  },
+  "ar": {
+    "name": "العربية",
+    "appName": "مرآة مؤجلة",
+    "pastTitle": "سجل الإصدارات",
+    "pastCurrent": "الإصدار الحالي",
+    "pastHint": "افتح إصدارًا ثابتًا بإعدادات مستقلة في علامة تبويب جديدة أو نزّل ملف HTML. لن يتغير الإصدار الحالي.",
+    "openPast": "فتح",
+    "savePast": "تنزيل",
+    "pastAll": "عرض كل الإصدارات",
+    "pastLoading": "جارٍ التحميل…",
+    "pastEmpty": "لا توجد إصدارات سابقة متاحة.",
+    "pastUnavailable": "تحقق من الاتصال بالإنترنت وافتح سجل الإصدارات مجددًا.",
+    "language": "اللغة",
+    "auto": "تلقائي",
+    "help": "المساعدة",
+    "close": "إغلاق",
+    "installApple": "في Safari اختر مشاركة ← إضافة إلى الشاشة الرئيسية ← إضافة.",
+    "installAndroid": "في Chrome، افتح قائمة ⋮ واختر «تثبيت» أو «إضافة إلى الشاشة الرئيسية»، ثم اتبع التعليمات.",
+    "download": "تنزيل ملف HTML للعمل دون اتصال",
+    "browserUpdates": "يتحقق المتصفح من التحديثات عند كل فتح.",
+    "updates": "لتحديث التطبيق المثبّت، اختر «التحقق من التحديثات وتثبيتها». يسري التحديث عند فتح التطبيق مجددًا.",
+    "downloadHelp": "احفظ الإصدار الحالي كملف HTML للاستخدام دون اتصال. لا يؤدي التنزيل إلى تحديث التطبيق المثبّت. نزّل الملف مجددًا بعد التحديث.",
+    "fixedVersion": "لا يتحدّث ملف HTML تلقائيًا حتى عند الاتصال بالإنترنت. نزّله مرة أخرى للحصول على إصدار أحدث.",
+    "author": "يُشبه نطق TaiOne اسم تايوان. إذا أعجبتك هذه الأدوات الصغيرة، فأتمنى أن تحبّ تايوان أكثر قليلًا أيضًا.",
+    "moreApps": "تطبيقات TaiOne الأخرى ↗",
+    "checkUpdate": "التحقق من التحديثات وتثبيتها",
+    "checking": "جارٍ التحقّق…",
+    "latest": "لديك أحدث إصدار.",
+    "updated": "سيُطبَّق التحديث عند فتح التطبيق في المرة القادمة.",
+    "updateFailed": "تعذّر التحديث. تحقّق من الاتصال وحاول مجددًا.",
+    "crashMessage": "حدث خطأ غير متوقع. يمكنك إعادة ضبط التفضيلات وإعادة التحميل.",
+    "crashReload": "إعادة ضبط",
+    "mirrorViewport": "شاشة المرآة المؤجلة",
+    "idleHint": "اختر مدة التأخير وشغّل الكاميرا ثم التفت. تبقى الإطارات في الذاكرة المؤقتة فقط ولا تُرفع أو تُحفظ أبدًا.",
+    "startCamera": "تشغيل الكاميرا",
+    "startTest": "مشهد اختبار",
+    "stop": "إيقاف",
+    "stopCamera": "إيقاف الكاميرا",
+    "testBadge": "اختبار",
+    "privacyShort": "480p · 15 إطار/ث · حد 10 ثوانٍ RAM · بدون رفع",
+    "now": "الآن",
+    "prevFrame": "الإطار السابق",
+    "nextFrame": "الإطار التالي",
+    "timelineLabel": "شريط الإطارات",
+    "pause": "إيقاف مؤقت",
+    "resume": "متابعة",
+    "flip": "تبديل",
+    "switchCamera": "تبديل الكاميرا",
+    "mirror": "عكس",
+    "mirrorToggle": "عكس أفقي",
+    "zoomCycle": "تغيير التكبير",
+    "resetZoom": "إعادة التكبير",
+    "statusFilling": "جارٍ التخزين {cur} / {total} ث",
+    "statusDelayed": "تأخير -{sec} ث",
+    "statusPaused": "متوقف -{sec} ث",
+    "toastDelay": "التأخير: {sec} ث",
+    "toastMirrorOn": "العكس مفعّل",
+    "toastMirrorOff": "العكس متوقف",
+    "toastFrontCam": "الكاميرا الأمامية",
+    "toastRearCam": "الكاميرا الخلفية",
+    "toastSingleCam": "تم اكتشاف كاميرا واحدة فقط.",
+    "toastPrefsReset": "تمت إعادة التفضيلات",
+    "errHttps": "تتطلب الكاميرا HTTPS (أو localhost). استخدم مشهد الاختبار أدناه.",
+    "errPermission": "تم رفض إذن الكاميرا. اسمح بها من الإعدادات أو استخدم مشهد الاختبار.",
+    "errNoCamera": "لم يُعثر على كاميرا. جرّب مشهد الاختبار.",
+    "errInUse": "الكاميرا قيد الاستخدام في تطبيق آخر.",
+    "errGeneric": "تعذّر تشغيل الكاميرا. جرّب مشهد الاختبار.",
+    "shareApp": "مشاركة مرآة مؤجلة",
+    "shareText": "مرآة مؤجلة — مرآة خاصة دون اتصال بتأخير 3/5/10 ثوانٍ.",
+    "shareDone": "تمت المشاركة.",
+    "shareCopied": "تم نسخ الرابط.",
+    "shareFallback": "انسخ الرابط أدناه:",
+    "shareUrlLabel": "رابط المشاركة",
+    "howTitle": "طريقة الاستخدام",
+    "howDelay": "اختر 3 أو 5 أو 10 ثوانٍ ثم شغّل الكاميرا. تظهر معاينة خافتة أثناء الملء لضبط الكادر.",
+    "howScrub": "اضغط إيقاف مؤقت ثم اسحب الشريط أو استخدم ‹ / › إطارًا بإطار.",
+    "howView": "بدّل الكاميرا واعكس الصورة حتى عند الإيقاف المؤقت وكبّر 1×–3× مع السحب.",
+    "howTest": "بدون كاميرا، شغّل مشهد الاختبار للتحقق من جميع الوظائف.",
+    "howKeys": "الاختصارات: Space إيقاف، ←/→ إطار، 1/2/3 تأخير، M عكس، Z تكبير، C كاميرا، Esc إغلاق، ? مساعدة.",
+    "prefsTitle": "التفضيلات والذاكرة",
+    "bufferStatusLabel": "ذاكرة RAM",
+    "prefMirrorFrontLabel": "عكس الكاميرا الأمامية افتراضيًا",
+    "prefMirrorRearLabel": "عكس الكاميرا الخلفية افتراضيًا",
+    "resetPrefs": "إعادة التفضيلات",
+    "privacyTitle": "الخصوصية والأمان",
+    "privacyDetail": "يبقى الفيديو في ذاكرة RAM المحلية فقط (480p، 15 إطار/ث، بحد 10 ثوانٍ ≈ 5–10 ميجابايت) دون رفع أو حفظ في الصور."
+  },
+  "hi": {
+    "name": "हिन्दी",
+    "appName": "डिले मिरर",
+    "pastTitle": "संस्करण इतिहास",
+    "pastCurrent": "मौजूदा संस्करण",
+    "pastHint": "अलग सेटिंग वाला पुराना संस्करण नए टैब में खोलें या HTML फ़ाइल डाउनलोड करें। यह अपने आप अपडेट नहीं होगा और मौजूदा संस्करण नहीं बदलेगा।",
+    "openPast": "खोलें",
+    "savePast": "डाउनलोड करें",
+    "pastAll": "सभी संस्करण दिखाएँ",
+    "pastLoading": "लोड हो रहा है…",
+    "pastEmpty": "कोई पुराना संस्करण उपलब्ध नहीं है।",
+    "pastUnavailable": "इंटरनेट कनेक्शन जाँचें और इतिहास फिर से खोलें।",
+    "language": "भाषा",
+    "auto": "स्वचालित",
+    "help": "सहायता",
+    "close": "बंद करें",
+    "installApple": "Safari में शेयर करें → होम स्क्रीन पर जोड़ें → जोड़ें पर टैप करें।",
+    "installAndroid": "Chrome में ⋮ मेन्यू खोलें, इंस्टॉल करें या होम स्क्रीन पर जोड़ें चुनें और निर्देशों का पालन करें।",
+    "download": "ऑफ़लाइन इस्तेमाल के लिए HTML डाउनलोड करें",
+    "browserUpdates": "ब्राउज़र हर बार खोलने पर अपडेट जाँचता है।",
+    "updates": "इंस्टॉल किए गए ऐप को अपडेट करने के लिए “अपडेट देखें और इंस्टॉल करें” चुनें। अगली बार खोलने पर नया संस्करण चलेगा।",
+    "downloadHelp": "मौजूदा संस्करण को ऑफ़लाइन HTML फ़ाइल में सहेजें। डाउनलोड से इंस्टॉल किया गया ऐप अपडेट नहीं होगा। अपडेट के बाद फ़ाइल फिर डाउनलोड करें।",
+    "fixedVersion": "इंटरनेट से जुड़े होने पर भी HTML फ़ाइल अपने आप अपडेट नहीं होती। नए संस्करण के लिए इसे दोबारा डाउनलोड करें।",
+    "author": "TaiOne सुनने में ताइवान जैसा लगता है। उम्मीद है कि अगर आपको ये छोटे-छोटे टूल पसंद आएँ, तो ताइवान भी थोड़ा और प्यारा लगेगा।",
+    "moreApps": "TaiOne के अन्य ऐप ↗",
+    "checkUpdate": "अपडेट देखें और इंस्टॉल करें",
+    "checking": "जाँच जारी है…",
+    "latest": "आपके पास नवीनतम संस्करण है।",
+    "updated": "अगली बार ऐप खोलने पर नया संस्करण लागू होगा।",
+    "updateFailed": "अपडेट नहीं हुआ। कनेक्शन जाँचकर फिर प्रयास करें।",
+    "crashMessage": "कुछ गड़बड़ हुई। आप सेटिंग्स रीसेट कर पुनः लोड कर सकते हैं।",
+    "crashReload": "रीसेट करें",
+    "mirrorViewport": "डिले मिरर दृश्य",
+    "idleHint": "विलंब चुनें, कैमरा चालू करें और घूमकर देखें। वीडियो केवल डिवाइस की मेमोरी में रहता है, कभी अपलोड नहीं होता।",
+    "startCamera": "कैमरा चालू करें",
+    "startTest": "टेस्ट दृश्य",
+    "stop": "रोकें",
+    "stopCamera": "कैमरा रोकें",
+    "testBadge": "टेस्ट",
+    "privacyShort": "480p · 15 fps · अधिकतम 10 सेकंड RAM · शून्य अपलोड",
+    "now": "अभी",
+    "prevFrame": "पिछला फ़्रेम",
+    "nextFrame": "अगला फ़्रेम",
+    "timelineLabel": "फ़्रेम टाइमलाइन",
+    "pause": "रोकें",
+    "resume": "चलाएँ",
+    "flip": "बदलें",
+    "switchCamera": "कैमरा बदलें",
+    "mirror": "मिरर",
+    "mirrorToggle": "क्षैतिज पलटें",
+    "zoomCycle": "ज़ूम बदलें",
+    "resetZoom": "ज़ूम रीसेट करें",
+    "statusFilling": "बफ़रिंग {cur} / {total} से.",
+    "statusDelayed": "विलंब -{sec} से.",
+    "statusPaused": "रुका -{sec} से.",
+    "toastDelay": "विलंब: {sec} से.",
+    "toastMirrorOn": "मिरर चालू",
+    "toastMirrorOff": "मिरर बंद",
+    "toastFrontCam": "फ्रंट कैमरा",
+    "toastRearCam": "रियर कैमरा",
+    "toastSingleCam": "केवल एक कैमरा मिला।",
+    "toastPrefsReset": "प्राथमिकताएँ रीसेट हुईं",
+    "errHttps": "कैमरे के लिए HTTPS (या localhost) ज़रूरी है। टेस्ट दृश्य आज़माएँ।",
+    "errPermission": "कैमरा अनुमति नहीं मिली। सेटिंग्स से अनुमति दें या टेस्ट दृश्य खोलें।",
+    "errNoCamera": "कोई कैमरा नहीं मिला। टेस्ट दृश्य आज़माएँ।",
+    "errInUse": "कैमरा किसी अन्य ऐप में उपयोग हो रहा है।",
+    "errGeneric": "कैमरा शुरू नहीं हो सका। टेस्ट दृश्य आज़माएँ।",
+    "shareApp": "डिले मिरर साझा करें",
+    "shareText": "डिले मिरर — निजी ऑफ़लाइन 3/5/10 सेकंड विलंबित दर्पण।",
+    "shareDone": "लिंक साझा हुआ।",
+    "shareCopied": "लिंक कॉपी हुआ।",
+    "shareFallback": "नीचे का लिंक कॉपी करें:",
+    "shareUrlLabel": "शेयर लिंक",
+    "howTitle": "उपयोग कैसे करें",
+    "howDelay": "3, 5 या 10 सेकंड चुनकर कैमरा शुरू करें। बफ़र भरते समय हल्की लाइव झलक दिखती है।",
+    "howScrub": "रोकें दबाएँ और स्लाइडर या ‹ / › से एक-एक फ़्रेम देखें।",
+    "howView": "कैमरा बदलें, रुकने पर भी मिरर करें और 1×–3× ज़ूम व ड्रैग से बारीकियाँ देखें।",
+    "howTest": "बिना कैमरे के टेस्ट दृश्य से सभी नियंत्रण जाँचें।",
+    "howKeys": "शॉर्टकट: Space रोकें, ←/→ फ़्रेम, 1/2/3 सेकंड, M मिरर, Z ज़ूम, C कैमरा, Esc बंद, ? मदद।",
+    "prefsTitle": "सेटिंग्स और मेमोरी",
+    "bufferStatusLabel": "RAM बफ़र",
+    "prefMirrorFrontLabel": "फ्रंट कैमरा डिफ़ॉल्ट मिरर करें",
+    "prefMirrorRearLabel": "रियर कैमरा डिफ़ॉल्ट मिरर करें",
+    "resetPrefs": "सेटिंग्स रीसेट करें",
+    "privacyTitle": "गोपनीयता और सुरक्षा",
+    "privacyDetail": "वीडियो केवल 480p, 15 fps और अधिकतम 10 सेकंड (लगभग 5–10 MB) RAM बफ़र में रहता है। कोई अपलोड या गैलरी सेव नहीं।"
+  },
+  "bn": {
+    "name": "বাংলা",
+    "appName": "ডিলে মিরর",
+    "pastTitle": "সংস্করণের ইতিহাস",
+    "pastCurrent": "বর্তমান সংস্করণ",
+    "pastHint": "আলাদা সেটিংসসহ পুরোনো সংস্করণ নতুন ট্যাবে খুলুন বা HTML ফাইল ডাউনলোড করুন। এটি নিজে থেকে আপডেট হবে না এবং বর্তমান সংস্করণ বদলাবে না।",
+    "openPast": "খুলুন",
+    "savePast": "ডাউনলোড",
+    "pastAll": "সব সংস্করণ দেখুন",
+    "pastLoading": "লোড হচ্ছে…",
+    "pastEmpty": "কোনো পুরোনো সংস্করণ নেই।",
+    "pastUnavailable": "ইন্টারনেট সংযোগ দেখে আবার ইতিহাস খুলুন।",
+    "language": "ভাষা",
+    "auto": "স্বয়ংক্রিয়",
+    "help": "সহায়তা",
+    "close": "বন্ধ করুন",
+    "installApple": "Safari-তে শেয়ার → হোম স্ক্রিনে যোগ করুন → যোগ করুন চাপুন।",
+    "installAndroid": "Chrome-এ ⋮ মেনু খুলুন, ইনস্টল করুন বা হোম স্ক্রিনে যোগ করুন বেছে নিন এবং নির্দেশনা অনুসরণ করুন।",
+    "download": "অফলাইনে ব্যবহারের জন্য HTML ডাউনলোড করুন",
+    "browserUpdates": "ব্রাউজার প্রতিবার খোলার সময় আপডেট খোঁজে।",
+    "updates": "ইনস্টল করা অ্যাপ আপডেট করতে “আপডেট খুঁজুন ও ইনস্টল করুন” বেছে নিন। পরের বার খুললে নতুন সংস্করণ চালু হবে।",
+    "downloadHelp": "বর্তমান সংস্করণ অফলাইন HTML ফাইল হিসেবে রাখুন। ডাউনলোড করলে ইনস্টল করা অ্যাপ আপডেট হয় না। আপডেটের পর আবার ডাউনলোড করুন।",
+    "fixedVersion": "ইন্টারনেট সংযোগ থাকলেও HTML ফাইল নিজে থেকে আপডেট হয় না। নতুন সংস্করণের জন্য আবার ডাউনলোড করুন।",
+    "author": "TaiOne নামটি শুনতে তাইওয়ানের মতো। আশা করি এই ছোট ছোট টুলগুলো আপনার ভালো লাগলে তাইওয়ানকেও আরেকটু বেশি ভালো লাগবে।",
+    "moreApps": "TaiOne-এর আরও অ্যাপ ↗",
+    "checkUpdate": "আপডেট খুঁজুন ও ইনস্টল করুন",
+    "checking": "যাচাই চলছে…",
+    "latest": "আপনার কাছে সর্বশেষ সংস্করণ আছে।",
+    "updated": "পরের বার অ্যাপ খুললে নতুন সংস্করণ চালু হবে।",
+    "updateFailed": "আপডেট হয়নি। সংযোগ দেখে আবার চেষ্টা করুন।",
+    "crashMessage": "একটি ত্রুটি ঘটেছে। পছন্দসমূহ রিসেট করে আবার লোড করতে পারেন।",
+    "crashReload": "রিসেট করুন",
+    "mirrorViewport": "ডিলে মিরর দৃশ্য",
+    "idleHint": "বিলম্ব বেছে নিয়ে ক্যামেরা চালু করুন এবং ঘুরে দেখুন। ফ্রেম কেবল মেমোরিতে থাকে, কখনো আপলোড বা সংরক্ষিত হয় না।",
+    "startCamera": "ক্যামেরা চালু করুন",
+    "startTest": "টেস্ট দৃশ্য",
+    "stop": "থামান",
+    "stopCamera": "ক্যামেরা থামান",
+    "testBadge": "টেস্ট",
+    "privacyShort": "480p · 15 fps · সর্বোচ্চ 10 সেকেন্ড RAM · আপলোড নেই",
+    "now": "এখন",
+    "prevFrame": "আগের ফ্রেম",
+    "nextFrame": "পরের ফ্রেম",
+    "timelineLabel": "ফ্রেম টাইমলাইন",
+    "pause": "বিরতি",
+    "resume": "চালান",
+    "flip": "বদল",
+    "switchCamera": "ক্যামেরা বদলান",
+    "mirror": "মিরর",
+    "mirrorToggle": "অনুভূমিকভাবে উল্টান",
+    "zoomCycle": "জুম বদলান",
+    "resetZoom": "জুম রিসেট",
+    "statusFilling": "বাফার হচ্ছে {cur} / {total} সে.",
+    "statusDelayed": "বিলম্ব -{sec} সে.",
+    "statusPaused": "বিরতি -{sec} সে.",
+    "toastDelay": "বিলম্ব: {sec} সে.",
+    "toastMirrorOn": "মিরর চালু",
+    "toastMirrorOff": "মিরর বন্ধ",
+    "toastFrontCam": "সামনের ক্যামেরা",
+    "toastRearCam": "পেছনের ক্যামেরা",
+    "toastSingleCam": "একটি মাত্র ক্যামেরা পাওয়া গেছে।",
+    "toastPrefsReset": "পছন্দসমূহ রিসেট হয়েছে",
+    "errHttps": "ক্যামেরার জন্য HTTPS (বা localhost) প্রয়োজন। টেস্ট দৃশ্য ব্যবহার করুন।",
+    "errPermission": "ক্যামেরার অনুমতি নেই। সেটিংস থেকে অনুমতি দিন বা টেস্ট দৃশ্য চালান।",
+    "errNoCamera": "ক্যামেরা পাওয়া যায়নি। টেস্ট দৃশ্য দেখুন।",
+    "errInUse": "ক্যামেরা অন্য অ্যাপে ব্যবহৃত হচ্ছে।",
+    "errGeneric": "ক্যামেরা চালু হয়নি। টেস্ট দৃশ্য চালান।",
+    "shareApp": "ডিলে মিরর শেয়ার করুন",
+    "shareText": "ডিলে মিরর — অফলাইন, ব্যক্তিগত 3/5/10 সেকেন্ড বিলম্বিত আয়না।",
+    "shareDone": "লিঙ্ক শেয়ার হয়েছে।",
+    "shareCopied": "লিঙ্ক কপি হয়েছে।",
+    "shareFallback": "নিচের লিঙ্কটি কপি করুন:",
+    "shareUrlLabel": "শেয়ার লিঙ্ক",
+    "howTitle": "ব্যবহারবিধি",
+    "howDelay": "3, 5 বা 10 সেকেন্ড বেছে নিয়ে ক্যামেরা চালু করুন। বাফার ভরার সময় হালকা লাইভ প্রিভিউ দেখা যায়।",
+    "howScrub": "বিরতি দিয়ে স্লাইডার বা ‹ / › চেপে ফ্রেম ধরে দেখুন।",
+    "howView": "ক্যামেরা বদলান, বিরতিতেও উল্টান এবং 1×–3× জুম ও ড্র্যাগ করে দেখুন।",
+    "howTest": "ক্যামেরা ছাড়া টেস্ট দৃশ্যে সব কিছু পরীক্ষা করুন।",
+    "howKeys": "শর্টকাট: Space বিরতি, ←/→ ফ্রেম, 1/2/3 সেকেন্ড, M মিরর, Z জুম, C ক্যামেরা, Esc বন্ধ, ? সহায়তা।",
+    "prefsTitle": "পছন্দ ও মেমোরি",
+    "bufferStatusLabel": "RAM বাফার",
+    "prefMirrorFrontLabel": "সামনের ক্যামেরা ডিফল্ট মিরর",
+    "prefMirrorRearLabel": "পেছনের ক্যামেরা ডিফল্ট মিরর",
+    "resetPrefs": "পছন্দ রিসেট করুন",
+    "privacyTitle": "গোপনীয়তা ও নিরাপত্তা",
+    "privacyDetail": "ভিডিও কেবল 480p, 15 fps এবং সর্বোচ্চ 10 সেকেন্ড (~5–10 MB) স্থানীয় RAM বাফারে থাকে। কোনো আপলোড বা গ্যালারি সেভ নেই।"
+  },
+  "id": {
+    "name": "Bahasa Indonesia",
+    "appName": "Cermin Tunda",
+    "pastTitle": "Riwayat versi",
+    "pastCurrent": "Versi saat ini",
+    "pastHint": "Buka versi tetap di tab baru dengan pengaturan terpisah atau unduh file HTML. Versi saat ini tidak berubah.",
+    "openPast": "Buka",
+    "savePast": "Unduh",
+    "pastAll": "Tampilkan semua versi",
+    "pastLoading": "Memuat…",
+    "pastEmpty": "Belum ada versi sebelumnya.",
+    "pastUnavailable": "Periksa koneksi internet dan buka kembali riwayat versi.",
+    "language": "Bahasa",
+    "auto": "Otomatis",
+    "help": "Bantuan",
+    "close": "Tutup",
+    "installApple": "Di Safari, ketuk Bagikan → Tambah ke Layar Utama → Tambah.",
+    "installAndroid": "Di Chrome, buka menu ⋮, pilih Instal atau Tambahkan ke layar utama, lalu ikuti petunjuknya.",
+    "download": "Unduh HTML untuk penggunaan offline",
+    "browserUpdates": "Browser memeriksa pembaruan setiap kali dibuka.",
+    "updates": "Untuk memperbarui aplikasi terinstal, pilih “Periksa dan instal pembaruan”. Versi baru berlaku saat aplikasi dibuka kembali.",
+    "downloadHelp": "Simpan versi saat ini sebagai HTML luring. Unduhan tidak memperbarui aplikasi terinstal. Unduh kembali setelah memperbarui aplikasi.",
+    "fixedVersion": "File HTML tidak diperbarui otomatis meskipun terhubung ke internet. Unduh lagi untuk mendapatkan versi yang lebih baru.",
+    "author": "TaiOne terdengar seperti Taiwan. Jika Anda menyukai alat-alat kecil ini, semoga Anda juga makin menyukai Taiwan.",
+    "moreApps": "Aplikasi TaiOne lainnya ↗",
+    "checkUpdate": "Periksa dan instal pembaruan",
+    "checking": "Memeriksa…",
+    "latest": "Versi sudah terbaru.",
+    "updated": "Pembaruan akan diterapkan saat aplikasi dibuka kembali.",
+    "updateFailed": "Pembaruan gagal. Periksa koneksi dan coba lagi.",
+    "crashMessage": "Terjadi kesalahan. Anda dapat mereset preferensi dan memuat ulang.",
+    "crashReload": "Reset & muat ulang",
+    "mirrorViewport": "Tampilan cermin tunda",
+    "idleHint": "Pilih jeda, nyalakan kamera, lalu berbalik. Bingkai hanya berada di memori perangkat, tanpa unggahan atau penyimpanan.",
+    "startCamera": "Mulai kamera",
+    "startTest": "Adegan uji",
+    "stop": "Berhenti",
+    "stopCamera": "Hentikan kamera",
+    "testBadge": "UJI",
+    "privacyShort": "480p · 15 fps · Maks 10 dtk RAM · Tanpa unggahan",
+    "now": "Sekarang",
+    "prevFrame": "Bingkai sebelumnya",
+    "nextFrame": "Bingkai berikutnya",
+    "timelineLabel": "Linimasa bingkai",
+    "pause": "Jeda",
+    "resume": "Lanjut",
+    "flip": "Ganti",
+    "switchCamera": "Ganti kamera",
+    "mirror": "Cermin",
+    "mirrorToggle": "Balik horizontal",
+    "zoomCycle": "Ubah zoom",
+    "resetZoom": "Reset zoom",
+    "statusFilling": "Menyangga {cur} / {total} dtk",
+    "statusDelayed": "Tunda -{sec} dtk",
+    "statusPaused": "Dijeda -{sec} dtk",
+    "toastDelay": "Jeda diatur ke {sec} dtk",
+    "toastMirrorOn": "Cermin aktif",
+    "toastMirrorOff": "Cermin nonaktif",
+    "toastFrontCam": "Kamera depan",
+    "toastRearCam": "Kamera belakang",
+    "toastSingleCam": "Hanya satu kamera terdeteksi.",
+    "toastPrefsReset": "Preferensi direset",
+    "errHttps": "Kamera memerlukan HTTPS (atau localhost). Gunakan adegan uji.",
+    "errPermission": "Izin kamera ditolak. Izinkan di pengaturan atau gunakan adegan uji.",
+    "errNoCamera": "Kamera tidak ditemukan. Coba adegan uji.",
+    "errInUse": "Kamera sedang dipakai aplikasi lain.",
+    "errGeneric": "Gagal memulai kamera. Coba adegan uji.",
+    "shareApp": "Bagikan Cermin Tunda",
+    "shareText": "Cermin Tunda — cermin tunda offline & privat 3/5/10 dtk.",
+    "shareDone": "Tautan dibagikan.",
+    "shareCopied": "Tautan disalin.",
+    "shareFallback": "Salin tautan di bawah:",
+    "shareUrlLabel": "Tautan berbagi",
+    "howTitle": "Cara pakai",
+    "howDelay": "Pilih 3, 5, atau 10 dtk lalu mulai kamera. Pratinjau redup tampil saat buffer terisi.",
+    "howScrub": "Tekan Jeda lalu geser linimasa atau pakai ‹ / › per bingkai.",
+    "howView": "Ganti kamera, balik horizontal saat dijeda, serta zoom 1×–3× dan geser.",
+    "howTest": "Tanpa kamera, pakai Adegan uji untuk menguji semua kontrol.",
+    "howKeys": "Pintasan: Spasi jeda, ←/→ bingkai, 1/2/3 jeda, M cermin, Z zoom, C kamera, Esc tutup, ? bantuan.",
+    "prefsTitle": "Preferensi & memori",
+    "bufferStatusLabel": "Buffer RAM",
+    "prefMirrorFrontLabel": "Balik kamera depan secara bawaan",
+    "prefMirrorRearLabel": "Balik kamera belakang secara bawaan",
+    "resetPrefs": "Reset preferensi",
+    "privacyTitle": "Privasi & keamanan",
+    "privacyDetail": "Video hanya berada di buffer RAM lokal (480p, 15 fps, maks 10 dtk, ±5–10 MB). Tanpa unggah dan tanpa simpan ke galeri."
+  },
+  "vi": {
+    "name": "Tiếng Việt",
+    "appName": "Gương trễ",
+    "pastTitle": "Lịch sử phiên bản",
+    "pastCurrent": "Phiên bản hiện tại",
+    "pastHint": "Mở phiên bản cố định trong thẻ mới với cài đặt riêng hoặc tải tệp HTML. Phiên bản hiện tại không thay đổi.",
+    "openPast": "Mở",
+    "savePast": "Tải xuống",
+    "pastAll": "Hiện tất cả phiên bản",
+    "pastLoading": "Đang tải…",
+    "pastEmpty": "Chưa có phiên bản cũ.",
+    "pastUnavailable": "Kiểm tra kết nối rồi mở lại lịch sử phiên bản.",
+    "language": "Ngôn ngữ",
+    "auto": "Tự động",
+    "help": "Hướng dẫn",
+    "close": "Đóng",
+    "installApple": "Trong Safari, chạm Chia sẻ → Thêm vào MH chính → Thêm.",
+    "installAndroid": "Trong Chrome, mở trình đơn ⋮, chọn Cài đặt hoặc Thêm vào màn hình chính rồi làm theo hướng dẫn.",
+    "download": "Tải tệp HTML dùng ngoại tuyến",
+    "browserUpdates": "Trình duyệt kiểm tra cập nhật mỗi khi mở.",
+    "updates": "Để cập nhật ứng dụng đã cài, chọn “Kiểm tra và cài đặt bản cập nhật”. Phiên bản mới có hiệu lực vào lần mở tiếp theo.",
+    "downloadHelp": "Lưu phiên bản hiện tại dưới dạng HTML ngoại tuyến. Việc tải xuống không cập nhật ứng dụng đã cài. Hãy tải lại tệp sau khi cập nhật.",
+    "fixedVersion": "Tệp HTML không tự cập nhật ngay cả khi có mạng. Hãy tải lại để dùng phiên bản mới hơn.",
+    "author": "TaiOne nghe gần giống Taiwan, tên tiếng Anh của Đài Loan. Nếu bạn thích những công cụ nhỏ này, hy vọng bạn cũng sẽ yêu Đài Loan thêm một chút.",
+    "moreApps": "Ứng dụng khác của TaiOne ↗",
+    "checkUpdate": "Kiểm tra và cài đặt bản cập nhật",
+    "checking": "Đang kiểm tra…",
+    "latest": "Bạn đang dùng phiên bản mới nhất.",
+    "updated": "Bản cập nhật sẽ có hiệu lực khi mở ứng dụng lần tới.",
+    "updateFailed": "Không thể cập nhật. Hãy kiểm tra kết nối và thử lại.",
+    "crashMessage": "Đã xảy ra lỗi. Bạn có thể đặt lại tùy chọn và tải lại.",
+    "crashReload": "Đặt lại",
+    "mirrorViewport": "Khung hình gương trễ",
+    "idleHint": "Chọn độ trễ, bật camera rồi xoay lại xem. Hình ảnh chỉ nằm tạm trong bộ nhớ máy, không tải lên hay lưu ảnh.",
+    "startCamera": "Bật camera",
+    "startTest": "Cảnh thử",
+    "stop": "Dừng",
+    "stopCamera": "Tắt camera",
+    "testBadge": "THỬ",
+    "privacyShort": "480p · 15 fps · Tối đa 10 giây RAM · Không tải lên",
+    "now": "Hiện tại",
+    "prevFrame": "Khung trước",
+    "nextFrame": "Khung sau",
+    "timelineLabel": "Thanh khung hình",
+    "pause": "Tạm dừng",
+    "resume": "Tiếp tục",
+    "flip": "Đổi",
+    "switchCamera": "Đổi camera",
+    "mirror": "Lật gương",
+    "mirrorToggle": "Lật ngang",
+    "zoomCycle": "Phóng to",
+    "resetZoom": "Đặt lại thu phóng",
+    "statusFilling": "Đang đệm {cur} / {total} g",
+    "statusDelayed": "Trễ -{sec} g",
+    "statusPaused": "Tạm dừng -{sec} g",
+    "toastDelay": "Độ trễ: {sec} g",
+    "toastMirrorOn": "Đã bật lật gương",
+    "toastMirrorOff": "Đã tắt lật gương",
+    "toastFrontCam": "Camera trước",
+    "toastRearCam": "Camera sau",
+    "toastSingleCam": "Chỉ phát hiện một camera.",
+    "toastPrefsReset": "Đã đặt lại tùy chọn",
+    "errHttps": "Camera cần HTTPS (hoặc localhost). Hãy thử Cảnh thử.",
+    "errPermission": "Quyền camera bị từ chối. Cho phép trong cài đặt hoặc dùng Cảnh thử.",
+    "errNoCamera": "Không tìm thấy camera. Dùng Cảnh thử để trải nghiệm.",
+    "errInUse": "Camera đang được ứng dụng khác sử dụng.",
+    "errGeneric": "Không mở được camera. Hãy thử Cảnh thử.",
+    "shareApp": "Chia sẻ Gương trễ",
+    "shareText": "Gương trễ — gương ngoại tuyến, riêng tư 3/5/10 giây.",
+    "shareDone": "Đã chia sẻ liên kết.",
+    "shareCopied": "Đã sao chép liên kết.",
+    "shareFallback": "Sao chép liên kết bên dưới:",
+    "shareUrlLabel": "Liên kết chia sẻ",
+    "howTitle": "Cách sử dụng",
+    "howDelay": "Chọn 3, 5 hoặc 10 giây rồi bật camera. Khi đang đệm vẫn có xem trước mờ để căn khung.",
+    "howScrub": "Nhấn Tạm dừng rồi kéo thanh hoặc dùng ‹ / › để xem từng khung.",
+    "howView": "Đổi camera, lật ngang ngay cả khi tạm dừng và thu phóng 1×–3× kèm kéo di chuyển.",
+    "howTest": "Không có camera? Chạy Cảnh thử để kiểm tra mọi tính năng.",
+    "howKeys": "Phím tắt: Space tạm dừng, ←/→ khung, 1/2/3 giây, M lật, Z phóng, C camera, Esc đóng, ? trợ giúp.",
+    "prefsTitle": "Tùy chọn & bộ nhớ",
+    "bufferStatusLabel": "Bộ đệm RAM",
+    "prefMirrorFrontLabel": "Mặc định lật camera trước",
+    "prefMirrorRearLabel": "Mặc định lật camera sau",
+    "resetPrefs": "Đặt lại tùy chọn",
+    "privacyTitle": "Riêng tư & an toàn",
+    "privacyDetail": "Video chỉ lưu trong bộ đệm RAM cục bộ (480p, 15 fps, tối đa 10 giây ≈ 5–10 MB). Không tải lên, không lưu thư viện."
+  },
+  "th": {
+    "name": "ไทย",
+    "appName": "กระจกหน่วงเวลา",
+    "pastTitle": "ประวัติเวอร์ชัน",
+    "pastCurrent": "เวอร์ชันปัจจุบัน",
+    "pastHint": "เปิดเวอร์ชันเก่าที่ไม่อัปเดตอัตโนมัติในแท็บใหม่โดยแยกการตั้งค่า หรือดาวน์โหลดไฟล์ HTML เวอร์ชันปัจจุบันจะไม่เปลี่ยนแปลง",
+    "openPast": "เปิด",
+    "savePast": "ดาวน์โหลด",
+    "pastAll": "แสดงทุกเวอร์ชัน",
+    "pastLoading": "กำลังโหลด…",
+    "pastEmpty": "ไม่มีเวอร์ชันเก่าให้ใช้",
+    "pastUnavailable": "ตรวจสอบการเชื่อมต่อแล้วเปิดประวัติเวอร์ชันอีกครั้ง",
+    "language": "ภาษา",
+    "auto": "อัตโนมัติ",
+    "help": "วิธีใช้",
+    "close": "ปิด",
+    "installApple": "ใน Safari แตะแชร์ → เพิ่มไปยังหน้าจอโฮม → เพิ่ม",
+    "installAndroid": "ใน Chrome ให้เปิดเมนู ⋮ เลือกติดตั้งหรือเพิ่มลงในหน้าจอหลัก แล้วทำตามคำแนะนำ",
+    "download": "ดาวน์โหลด HTML สำหรับใช้ออฟไลน์",
+    "browserUpdates": "เบราว์เซอร์จะตรวจสอบการอัปเดตทุกครั้งที่เปิด",
+    "updates": "หากต้องการอัปเดตแอปที่ติดตั้ง ให้เลือก “ตรวจสอบและติดตั้งการอัปเดต” เวอร์ชันใหม่จะมีผลเมื่อเปิดครั้งถัดไป",
+    "downloadHelp": "บันทึกเวอร์ชันปัจจุบันเป็นไฟล์ HTML ออฟไลน์ การดาวน์โหลดจะไม่อัปเดตแอปที่ติดตั้ง โปรดดาวน์โหลดไฟล์อีกครั้งหลังอัปเดต",
+    "fixedVersion": "ไฟล์ HTML จะไม่อัปเดตอัตโนมัติแม้จะเชื่อมต่ออินเทอร์เน็ต หากต้องการเวอร์ชันใหม่ ให้ดาวน์โหลดอีกครั้ง",
+    "author": "TaiOne ออกเสียงคล้ายกับคำว่าไต้หวัน ถ้าคุณชอบเครื่องมือเล็ก ๆ เหล่านี้ ก็หวังว่าคุณจะชอบไต้หวันมากขึ้นอีกนิดด้วย",
+    "moreApps": "แอปอื่นของ TaiOne ↗",
+    "checkUpdate": "ตรวจสอบและติดตั้งการอัปเดต",
+    "checking": "กำลังตรวจสอบ…",
+    "latest": "คุณใช้เวอร์ชันล่าสุดแล้ว",
+    "updated": "เวอร์ชันใหม่จะมีผลเมื่อเปิดแอปครั้งถัดไป",
+    "updateFailed": "อัปเดตไม่สำเร็จ โปรดตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง",
+    "crashMessage": "เกิดข้อผิดพลาด สามารถรีเซ็ตการตั้งค่าและโหลดใหม่ได้",
+    "crashReload": "รีเซ็ต",
+    "mirrorViewport": "หน้าจอกระจกหน่วงเวลา",
+    "idleHint": "เลือกเวลาหน่วง เปิดกล้อง แล้วหันหลังกลับมาดู ภาพอยู่ในหน่วยความจำเครื่องเท่านั้น ไม่อัปโหลดและไม่บันทึก",
+    "startCamera": "เปิดกล้อง",
+    "startTest": "ฉากทดสอบ",
+    "stop": "หยุด",
+    "stopCamera": "ปิดกล้อง",
+    "testBadge": "ทดสอบ",
+    "privacyShort": "480p · 15 fps · สูงสุด 10 วิ RAM · ไม่อัปโหลด",
+    "now": "ตอนนี้",
+    "prevFrame": "เฟรมก่อนหน้า",
+    "nextFrame": "เฟรมถัดไป",
+    "timelineLabel": "แถบเฟรม",
+    "pause": "พัก",
+    "resume": "เล่นต่อ",
+    "flip": "สลับ",
+    "switchCamera": "สลับกล้อง",
+    "mirror": "กลับด้าน",
+    "mirrorToggle": "กลับซ้ายขวา",
+    "zoomCycle": "เปลี่ยนการซูม",
+    "resetZoom": "รีเซ็ตการซูม",
+    "statusFilling": "กำลังบัฟเฟอร์ {cur} / {total} วิ",
+    "statusDelayed": "หน่วง -{sec} วิ",
+    "statusPaused": "พัก -{sec} วิ",
+    "toastDelay": "หน่วงเวลา: {sec} วิ",
+    "toastMirrorOn": "เปิดกลับด้าน",
+    "toastMirrorOff": "ปิดกลับด้าน",
+    "toastFrontCam": "กล้องหน้า",
+    "toastRearCam": "กล้องหลัง",
+    "toastSingleCam": "พบกล้องเพียงตัวเดียว",
+    "toastPrefsReset": "รีเซ็ตการตั้งค่าแล้ว",
+    "errHttps": "กล้องต้องใช้ HTTPS (หรือ localhost) ลองใช้ฉากทดสอบได้",
+    "errPermission": "ไม่ได้รับอนุญาตใช้กล้อง กรุณาอนุญาตในการตั้งค่าหรือใช้ฉากทดสอบ",
+    "errNoCamera": "ไม่พบกล้อง ลองใช้ฉากทดสอบ",
+    "errInUse": "กล้องกำลังถูกใช้งานโดยแอปอื่น",
+    "errGeneric": "เปิดกล้องไม่ได้ ลองใช้ฉากทดสอบ",
+    "shareApp": "แชร์กระจกหน่วงเวลา",
+    "shareText": "กระจกหน่วงเวลา — ออฟไลน์และส่วนตัว 3/5/10 วินาที",
+    "shareDone": "แชร์ลิงก์แล้ว",
+    "shareCopied": "คัดลอกลิงก์แล้ว",
+    "shareFallback": "คัดลอกลิงก์ด้านล่าง:",
+    "shareUrlLabel": "ลิงก์แชร์",
+    "howTitle": "วิธีใช้",
+    "howDelay": "เลือก 3, 5 หรือ 10 วินาทีแล้วเปิดกล้อง ระหว่างบัฟเฟอร์จะมีภาพพรีวิวหรี่แสงช่วยจัดมุม",
+    "howScrub": "กดพักแล้วเลื่อนแถบหรือกด ‹ / › เพื่อดูทีละเฟรม",
+    "howView": "สลับกล้อง กลับด้านได้แม้พักอยู่ และซูม 1×–3× พร้อมลากเลื่อน",
+    "howTest": "ไม่มีกล้องก็ลองฉากทดสอบเพื่อตรวจการทำงานทั้งหมดได้",
+    "howKeys": "คีย์ลัด: Space พัก, ←/→ เฟรม, 1/2/3 วิ, M กลับด้าน, Z ซูม, C กล้อง, Esc ปิด, ? วิธีใช้",
+    "prefsTitle": "การตั้งค่าและหน่วยความจำ",
+    "bufferStatusLabel": "บัฟเฟอร์ RAM",
+    "prefMirrorFrontLabel": "กลับด้านกล้องหน้าเป็นค่าเริ่มต้น",
+    "prefMirrorRearLabel": "กลับด้านกล้องหลังเป็นค่าเริ่มต้น",
+    "resetPrefs": "รีเซ็ตการตั้งค่า",
+    "privacyTitle": "ความเป็นส่วนตัวและความปลอดภัย",
+    "privacyDetail": "วิดีโออยู่ในบัฟเฟอร์ RAM ภายในเครื่องเท่านั้น (480p, 15 fps, สูงสุด 10 วิ ≈ 5–10 MB) ไม่อัปโหลดและไม่บันทึกลงอัลบั้ม"
+  }
+};
+
+function matchLanguage(tag) {
+  if (!tag) return;
+  const [base, ...parts] = tag.toLowerCase().replaceAll('_', '-').split('-');
+  if (base === 'zh') {
+    if (parts.includes('hant')) return 'zh-TW';
+    if (parts.includes('hans')) return 'zh-CN';
+    return parts.some(part => ['tw', 'hk', 'mo'].includes(part)) ? 'zh-TW' : 'zh-CN';
+  }
+  if (Object.hasOwn(messages, base)) return base;
+}
+
+function detectLanguage(preferences, language) {
+  const primary = preferences?.[0] || language;
+  return matchLanguage(primary) || 'en';
+}
+
+if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, detectLanguage };
+</script>
+<script>
+'use strict';
+
+(() => {
+  const APP_ID = 'delay-mirror';
+  const STORAGE_LANG_KEY = APP_ID + '.language';
+  const STORAGE_PREFS_KEY = APP_ID + '.prefs';
+  const SCHEMA_VERSION = 1;
+  const CANONICAL_URL = 'https://peterkuo.github.io/delay-mirror/';
+
+  // Strict engineering guardrails for iOS Safari RAM safety (~5–10 MB ceiling).
+  const MAX_WIDTH = 640;
+  const MAX_HEIGHT = 480;
+  const MAX_AREA = MAX_WIDTH * MAX_HEIGHT;
+  const TARGET_FPS = 15;
+  const FRAME_INTERVAL_MS = 1000 / TARGET_FPS;
+  const DELAY_OPTIONS = [3, 5, 10];
+  const DEFAULT_DELAY_SEC = 5;
+  const MAX_DELAY_SEC = 10;
+  const MAX_FRAMES = TARGET_FPS * MAX_DELAY_SEC; // 150 frames
+  const MAX_BUFFER_BYTES = 10 * 1024 * 1024; // 10 MB hard ceiling
+  const ZOOM_STEPS = [1, 1.5, 2, 3];
+
+  const DEFAULT_PREFS = Object.freeze({
+    schemaVersion: SCHEMA_VERSION,
+    delaySec: DEFAULT_DELAY_SEC,
+    mirrorFront: true,
+    mirrorRear: false
+  });
+
+  const el = id => document.getElementById(id);
+
+  // Crash recovery escape hatch (must not depend on app state).
+  function showCrashBanner() {
+    const banner = el('crashBanner');
+    if (banner) banner.hidden = false;
+  }
+  window.addEventListener('error', event => {
+    // Ignore benign cross-origin / ResizeObserver notifications.
+    if (event.message && /ResizeObserver/i.test(event.message)) return;
+    showCrashBanner();
+  });
+  window.addEventListener('unhandledrejection', () => {
+    showCrashBanner();
+  });
+
+  // Safe storage helpers: only getItem / setItem / removeItem inside try/catch.
+  function readStorage(key) {
+    try { return localStorage.getItem(key); } catch { return null; }
+  }
+  function writeStorage(key, value) {
+    try { localStorage.setItem(key, value); return true; } catch { return false; }
+  }
+  function deleteStorage(key) {
+    try { localStorage.removeItem(key); return true; } catch { return false; }
+  }
+
+  function loadPrefs() {
+    const raw = readStorage(STORAGE_PREFS_KEY);
+    if (!raw) return { ...DEFAULT_PREFS };
+    try {
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object') return { ...DEFAULT_PREFS };
+      const delaySec = DELAY_OPTIONS.includes(Number(parsed.delaySec))
+        ? Number(parsed.delaySec)
+        : DEFAULT_DELAY_SEC;
+      return {
+        schemaVersion: SCHEMA_VERSION,
+        delaySec,
+        mirrorFront: typeof parsed.mirrorFront === 'boolean' ? parsed.mirrorFront : DEFAULT_PREFS.mirrorFront,
+        mirrorRear: typeof parsed.mirrorRear === 'boolean' ? parsed.mirrorRear : DEFAULT_PREFS.mirrorRear
+      };
+    } catch {
+      return { ...DEFAULT_PREFS };
+    }
+  }
+
+  function savePrefs() {
+    writeStorage(STORAGE_PREFS_KEY, JSON.stringify(prefs));
+  }
+
+  let prefs = loadPrefs();
+  let langChoice = matchLanguage(new URLSearchParams(location.search).get('lang'));
+  if (!langChoice) langChoice = matchLanguage(readStorage(STORAGE_LANG_KEY));
+
+  // DOM references
+  const languageSelect = el('language');
+  const helpBtn = el('help');
+  const helpDialog = el('helpDialog');
+  const closeBtn = el('close');
+  const crashResetBtn = el('crashReset');
+  const mirrorCanvas = el('mirrorCanvas');
+  const mirrorCtx = mirrorCanvas.getContext('2d');
+  const idleOverlay = el('idleOverlay');
+  const overlayMessage = el('overlayMessage');
+  const startCamBtn = el('startCam');
+  const startTestBtn = el('startTest');
+  const stopCamBtn = el('stopCam');
+  const statusPill = el('statusPill');
+  const statusDot = el('statusDot');
+  const statusText = el('statusText');
+  const modeBadge = el('modeBadge');
+  const zoomBadge = el('zoomBadge');
+  const bufferBar = el('bufferBar');
+  const bufferFill = el('bufferFill');
+  const toastEl = el('toast');
+  const scrubInput = el('scrub');
+  const scrubOldest = el('scrubOldest');
+  const scrubCurrent = el('scrubCurrent');
+  const scrubNewest = el('scrubNewest');
+  const stepBackBtn = el('stepBack');
+  const stepForwardBtn = el('stepForward');
+  const delayBtns = [el('delay3'), el('delay5'), el('delay10')];
+  const togglePauseBtn = el('togglePause');
+  const pauseIcon = el('pauseIcon');
+  const playIcon = el('playIcon');
+  const pauseLabel = el('pauseLabel');
+  const flipCamBtn = el('flipCam');
+  const toggleMirrorBtn = el('toggleMirror');
+  const toggleZoomBtn = el('toggleZoom');
+  const zoomLabel = el('zoomLabel');
+  const shareAppBtn = el('shareApp');
+  const shareStatus = el('shareStatus');
+  const shareUrlBox = el('shareUrlBox');
+  const bufferStats = el('bufferStats');
+  const prefMirrorFront = el('prefMirrorFront');
+  const prefMirrorRear = el('prefMirrorRear');
+  const resetPrefsBtn = el('resetPrefs');
+
+  // Offscreen video element + strictly bounded capture canvas (never stored in DOM).
+  const videoEl = document.createElement('video');
+  videoEl.muted = true;
+  videoEl.playsInline = true;
+  videoEl.autoplay = false;
+  videoEl.setAttribute('playsinline', '');
+  videoEl.setAttribute('muted', '');
+
+  const captureCanvas = document.createElement('canvas');
+  captureCanvas.width = MAX_WIDTH;
+  captureCanvas.height = MAX_HEIGHT;
+  const captureCtx = captureCanvas.getContext('2d', { alpha: false });
+
+  // Runtime state
+  let mode = 'idle'; // 'idle' | 'camera' | 'test'
+  let stream = null;
+  let facing = 'user'; // 'user' | 'environment'
+  let mirrored = prefs.mirrorFront;
+  let delaySec = prefs.delaySec;
+  let paused = false;
+  let pausedAtMs = 0;
+  let zoom = 1;
+  let panX = 0;
+  let panY = 0;
+  let toastTimer = null;
+  let rafId = null;
+  let lastCaptureMs = 0;
+  let testStartMs = 0;
+  let testFrameSeq = 0;
+  let encoding = false;
+  let sessionToken = 0;
+  let renderTicket = 0;
+  let lastDisplayedFrameIndex = -1;
+  let currentFrameSource = null; // ImageBitmap or HTMLImageElement (only 1 retained!)
+  let currentFrameIsBitmap = false;
+  let currentImageObjectUrl = null;
+  let scrubIndex = -1; // >= 0 when paused/scrubbing
+  let cameraCountKnown = null;
+  let overlayIsError = false;
+  let overlayErrorKey = null;
+
+  // Bounded Ring Buffer (stores compressed JPEG Blobs only).
+  let ring = []; // array of { blob, bytes, ts }
+  let totalBufferBytes = 0;
+  let jpegQuality = 0.72;
+  let capW = MAX_WIDTH;
+  let capH = MAX_HEIGHT;
+
+  // Pointer gesture tracking for zoom & pan
+  const pointers = new Map();
+  let lastTapMs = 0;
+  let lastPinchDist = 0;
+
+  function activeLang() {
+    return langChoice || detectLanguage(navigator.languages, navigator.language);
+  }
+
+  function t(key, vars) {
+    const code = activeLang();
+    const dict = messages[code] || messages.en;
+    let text = dict[key] ?? messages.en[key] ?? key;
+    if (vars) {
+      for (const [k, v] of Object.entries(vars)) {
+        text = text.replaceAll('{' + k + '}', String(v));
+      }
+    }
+    return text;
+  }
+
+  function formatSec(sec) {
+    return sec.toFixed(1) + 's';
+  }
+
+  function formatMb(bytes) {
+    return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+  }
+
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 1800);
+  }
+
+  function setOverlay(show, errorKey) {
+    idleOverlay.hidden = !show;
+    overlayIsError = Boolean(errorKey);
+    overlayErrorKey = errorKey || null;
+    overlayMessage.classList.toggle('error', overlayIsError);
+    overlayMessage.textContent = overlayIsError ? t(overlayErrorKey) : t('idleHint');
+    mirrorCanvas.classList.toggle('idle', show);
+  }
+
+  function isSessionActive() {
+    return mode !== 'idle';
+  }
+  window.isSessionActive = isSessionActive;
+
+  function translate() {
+    const code = activeLang();
+    const dict = messages[code] || messages.en;
+    document.documentElement.lang = code;
+    document.documentElement.dir = code === 'ar' ? 'rtl' : 'ltr';
+    document.title = dict.appName || 'Delay Mirror';
+    languageSelect.options[0].textContent = dict.auto;
+    languageSelect.value = langChoice || 'auto';
+    el('version').textContent = RELEASE;
+    for (const id of ['language', 'help', 'close']) {
+      const node = el(id);
+      if (node) node.setAttribute('aria-label', dict[id] || messages.en[id]);
+    }
+    for (const node of document.querySelectorAll('[data-text]')) {
+      const key = node.dataset.text;
+      if (dict[key] !== undefined) node.textContent = dict[key];
+      else if (messages.en[key] !== undefined) node.textContent = messages.en[key];
+    }
+    // Dynamic aria-labels
+    stepBackBtn.setAttribute('aria-label', t('prevFrame'));
+    stepForwardBtn.setAttribute('aria-label', t('nextFrame'));
+    scrubInput.setAttribute('aria-label', t('timelineLabel'));
+    flipCamBtn.setAttribute('aria-label', t('switchCamera'));
+    toggleMirrorBtn.setAttribute('aria-label', t('mirrorToggle'));
+    toggleZoomBtn.setAttribute('aria-label', t('zoomCycle'));
+    zoomBadge.setAttribute('aria-label', t('resetZoom'));
+    stopCamBtn.setAttribute('aria-label', t('stopCamera'));
+    el('stage').setAttribute('aria-label', t('mirrorViewport'));
+    mirrorCanvas.setAttribute('aria-label', t('mirrorViewport'));
+    shareUrlBox.setAttribute('aria-label', t('shareUrlLabel'));
+    if (overlayIsError && overlayErrorKey) {
+      overlayMessage.textContent = t(overlayErrorKey);
+    }
+    updateControlsUI();
+    updateStatusUI();
+  }
+
+  // Initialize language dropdown
+  languageSelect.add(new Option('', 'auto'));
+  for (const [code, dict] of Object.entries(messages)) {
+    languageSelect.add(new Option(dict.name, code));
+  }
+  languageSelect.onchange = () => {
+    langChoice = matchLanguage(languageSelect.value);
+    if (langChoice) writeStorage(STORAGE_LANG_KEY, langChoice);
+    else deleteStorage(STORAGE_LANG_KEY);
+    if (location.protocol !== 'file:') {
+      const url = new URL(location.href);
+      url.searchParams.delete('lang');
+      history.replaceState(null, '', url);
+    }
+    translate();
+  };
+  window.addEventListener('languagechange', () => {
+    if (!langChoice) translate();
+  });
+
+  // Buffer helpers
+  function releaseCurrentFrame() {
+    if (currentFrameIsBitmap && currentFrameSource && typeof currentFrameSource.close === 'function') {
+      try { currentFrameSource.close(); } catch {}
+    }
+    currentFrameSource = null;
+    currentFrameIsBitmap = false;
+    if (currentImageObjectUrl) {
+      try { URL.revokeObjectURL(currentImageObjectUrl); } catch {}
+      currentImageObjectUrl = null;
+    }
+  }
+
+  function clearBuffer() {
+    ring = [];
+    totalBufferBytes = 0;
+    lastDisplayedFrameIndex = -1;
+    scrubIndex = -1;
+    jpegQuality = 0.72;
+    releaseCurrentFrame();
+    updateBufferStatsUI();
+  }
+
+  function adjustAdaptiveQuality() {
+    if (ring.length < 15) return;
+    const avg = totalBufferBytes / ring.length;
+    if (avg > 65000 && jpegQuality > 0.52) jpegQuality = 0.52;
+    else if (avg > 52000 && jpegQuality > 0.62) jpegQuality = 0.62;
+    else if (avg < 32000 && jpegQuality < 0.72) jpegQuality = 0.72;
+  }
+
+  function pushFrame(blob, ts) {
+    if (!blob) return;
+    const wasEmpty = ring.length === 0;
+    const bytes = blob.size || 0;
+    ring.push({ blob, bytes, ts });
+    totalBufferBytes += bytes;
+    while (ring.length > MAX_FRAMES || (totalBufferBytes > MAX_BUFFER_BYTES && ring.length > 1)) {
+      const evicted = ring.shift();
+      totalBufferBytes = Math.max(0, totalBufferBytes - (evicted?.bytes || 0));
+      if (paused && scrubIndex > 0) scrubIndex--;
+    }
+    adjustAdaptiveQuality();
+    if (wasEmpty && mode !== 'idle') {
+      togglePauseBtn.disabled = false;
+    }
+  }
+
+  function computeCaptureSize(srcW, srcH) {
+    if (!srcW || !srcH) return { w: MAX_WIDTH, h: MAX_HEIGHT };
+    const landscape = srcW >= srcH;
+    const targetLong = landscape ? MAX_WIDTH : MAX_HEIGHT;
+    const targetShort = landscape ? MAX_HEIGHT : MAX_WIDTH;
+    let scale = 1;
+    const longSide = Math.max(srcW, srcH);
+    const shortSide = Math.min(srcW, srcH);
+    if (longSide > targetLong) scale = Math.min(scale, targetLong / longSide);
+    if (shortSide > targetShort) scale = Math.min(scale, targetShort / shortSide);
+    if (srcW * srcH * scale * scale > MAX_AREA) {
+      scale = Math.min(scale, Math.sqrt(MAX_AREA / (srcW * srcH)));
+    }
+    const w = Math.max(2, Math.round((srcW * scale) / 2) * 2);
+    const h = Math.max(2, Math.round((srcH * scale) / 2) * 2);
+    return { w, h };
+  }
+
+  function syncCanvasSize(w, h) {
+    if (capW === w && capH === h && mirrorCanvas.width === w && mirrorCanvas.height === h) return;
+    capW = w;
+    capH = h;
+    captureCanvas.width = w;
+    captureCanvas.height = h;
+    mirrorCanvas.width = w;
+    mirrorCanvas.height = h;
+  }
+
+  // Clamp zoom pan so frame never leaves viewport.
+  function clampPan() {
+    if (zoom <= 1) {
+      panX = 0;
+      panY = 0;
+      return;
+    }
+    const maxPanX = ((mirrorCanvas.width * zoom) - mirrorCanvas.width) / 2;
+    const maxPanY = ((mirrorCanvas.height * zoom) - mirrorCanvas.height) / 2;
+    panX = Math.max(-maxPanX, Math.min(maxPanX, panX));
+    panY = Math.max(-maxPanY, Math.min(maxPanY, panY));
+  }
+
+  function drawSourceToMirror(source, srcW, srcH, dimmed) {
+    const cw = mirrorCanvas.width;
+    const ch = mirrorCanvas.height;
+    mirrorCtx.save();
+    mirrorCtx.fillStyle = '#151917';
+    mirrorCtx.fillRect(0, 0, cw, ch);
+    mirrorCtx.translate(cw / 2 + panX, ch / 2 + panY);
+    mirrorCtx.scale(mirrored ? -zoom : zoom, zoom);
+
+    // Draw fitting cleanly inside cw × ch while preserving aspect ratio.
+    const ratio = Math.min(cw / (srcW || cw), ch / (srcH || ch));
+    const dw = (srcW || cw) * ratio;
+    const dh = (srcH || ch) * ratio;
+    mirrorCtx.drawImage(source, -dw / 2, -dh / 2, dw, dh);
+    mirrorCtx.restore();
+
+    if (dimmed) {
+      mirrorCtx.save();
+      mirrorCtx.fillStyle = 'rgba(18, 22, 20, 0.42)';
+      mirrorCtx.fillRect(0, 0, cw, ch);
+      mirrorCtx.restore();
+    }
+  }
+
+  function clearMirrorCanvas() {
+    mirrorCtx.save();
+    mirrorCtx.fillStyle = '#151917';
+    mirrorCtx.fillRect(0, 0, mirrorCanvas.width, mirrorCanvas.height);
+    mirrorCtx.restore();
+  }
+
+  function renderCurrentFrame(dimmed = false) {
+    if (!currentFrameSource) return;
+    const w = currentFrameSource.width || currentFrameSource.naturalWidth || capW;
+    const h = currentFrameSource.height || currentFrameSource.naturalHeight || capH;
+    drawSourceToMirror(currentFrameSource, w, h, dimmed);
+  }
+
+  // Decode a JPEG Blob safely with latest-ticket cancellation (zero leaks!).
+  function showBufferedFrame(index) {
+    if (index < 0 || index >= ring.length) return;
+    const entry = ring[index];
+    if (!entry) return;
+    lastDisplayedFrameIndex = index;
+    const ticket = ++renderTicket;
+
+    if (typeof createImageBitmap === 'function') {
+      createImageBitmap(entry.blob)
+        .then(bitmap => {
+          if (ticket !== renderTicket || mode === 'idle') {
+            try { bitmap.close(); } catch {}
+            return;
+          }
+          releaseCurrentFrame();
+          currentFrameSource = bitmap;
+          currentFrameIsBitmap = true;
+          drawSourceToMirror(bitmap, bitmap.width, bitmap.height, false);
+        })
+        .catch(() => {
+          if (ticket !== renderTicket || mode === 'idle') return;
+          decodeWithImage(entry.blob, ticket);
+        });
+    } else {
+      decodeWithImage(entry.blob, ticket);
+    }
+  }
+
+  function decodeWithImage(blob, ticket) {
+    let url = null;
+    try { url = URL.createObjectURL(blob); } catch { return; }
+    const img = new Image();
+    img.onload = () => {
+      if (ticket !== renderTicket || mode === 'idle') {
+        try { URL.revokeObjectURL(url); } catch {}
+        return;
+      }
+      releaseCurrentFrame();
+      currentFrameSource = img;
+      currentFrameIsBitmap = false;
+      currentImageObjectUrl = url;
+      drawSourceToMirror(img, img.naturalWidth, img.naturalHeight, false);
+    };
+    img.onerror = () => {
+      try { URL.revokeObjectURL(url); } catch {}
+    };
+    img.setAttribute('src', url);
+  }
+
+  // Optical calibration test scene (for camera-free testing & offline verification).
+  function drawTestSceneFrame(nowMs) {
+    const w = 640;
+    const h = 480;
+    syncCanvasSize(w, h);
+    const ctx = captureCtx;
+    const elapsed = (nowMs - testStartMs) / 1000;
+
+    // Matte dark studio backdrop
+    ctx.fillStyle = '#191d1b';
+    ctx.fillRect(0, 0, w, h);
+
+    // Subtle optical grid hairlines
+    ctx.strokeStyle = 'rgba(242, 240, 234, 0.06)';
+    ctx.lineWidth = 1;
+    for (let x = 80; x < w; x += 80) {
+      ctx.beginPath(); ctx.moveTo(x + 0.5, 0); ctx.lineTo(x + 0.5, h); ctx.stroke();
+    }
+    for (let y = 80; y < h; y += 80) {
+      ctx.beginPath(); ctx.moveTo(0, y + 0.5); ctx.lineTo(w, y + 0.5); ctx.stroke();
+    }
+
+    // Rule-of-thirds corner brackets (inset clear of HUD pills)
+    ctx.strokeStyle = 'rgba(215, 228, 222, 0.24)';
+    ctx.lineWidth = 2;
+    const m = 54;
+    const bl = 20;
+    ctx.beginPath();
+    ctx.moveTo(m, m + bl); ctx.lineTo(m, m); ctx.lineTo(m + bl, m);
+    ctx.moveTo(w - m - bl, m); ctx.lineTo(w - m, m); ctx.lineTo(w - m, m + bl);
+    ctx.moveTo(m, h - m - bl); ctx.lineTo(m, h - m); ctx.lineTo(m + bl, h - m);
+    ctx.moveTo(w - m - bl, h - m); ctx.lineTo(w - m, h - m); ctx.lineTo(w - m, h - m - bl);
+    ctx.stroke();
+
+    // Left: rotating architectural silhouette (head & shoulders + asymmetric hair clip / L-R indicator)
+    const cx = 215;
+    const cy = 248;
+    const angle = elapsed * 0.7;
+    const sway = Math.sin(angle);
+    const showingBack = Math.cos(angle) < 0;
+
+    // Shoulders
+    ctx.fillStyle = showingBack ? '#355047' : '#2d453d';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + 106, 94, 62, 0, Math.PI, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(242, 240, 234, 0.24)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Neck
+    ctx.fillStyle = '#3d584f';
+    ctx.fillRect(cx - 18, cy + 28, 36, 36);
+
+    // Head
+    ctx.fillStyle = showingBack ? '#2c413a' : '#d8d5cc';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy - 16, 48, 60, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(242, 240, 234, 0.35)';
+    ctx.stroke();
+
+    // Asymmetric side hair-clip marker (clear of eyes) so Mirror toggle is immediately verifiable
+    const markerX = cx + sway * 16 + 30;
+    ctx.fillStyle = '#e3b358';
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(markerX - 9, cy - 56, 18, 8, 4);
+    else ctx.rect(markerX - 9, cy - 56, 18, 8);
+    ctx.fill();
+
+    // Hair / crown orientation lines
+    if (showingBack) {
+      ctx.strokeStyle = 'rgba(227, 179, 88, 0.75)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(cx - 24, cy - 12);
+      ctx.lineTo(cx + 24, cy - 12);
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = '#252a27';
+      ctx.beginPath();
+      ctx.arc(cx - 14 + sway * 10, cy - 22, 4, 0, Math.PI * 2);
+      ctx.arc(cx + 14 + sway * 10, cy - 22, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // L / R orientation labels on shoulders (clear proof of horizontal mirroring!)
+    ctx.fillStyle = '#f2f0ea';
+    ctx.font = '600 18px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('L', cx - 64, cy + 128);
+    ctx.fillText('R', cx + 64, cy + 128);
+    ctx.font = '600 13px system-ui, sans-serif';
+    ctx.fillStyle = '#aeb6b1';
+    ctx.fillText(showingBack ? 'BACK VIEW' : 'FRONT VIEW', cx, cy + 166);
+
+    // Right: high-contrast sweep clock dial (makes exact 3s/5s/10s delay unmistakable!)
+    const dialX = 455;
+    const dialY = 215;
+    const rad = 104;
+
+    ctx.fillStyle = '#222724';
+    ctx.beginPath();
+    ctx.arc(dialX, dialY, rad, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#6cc4a1';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    // 12 tick marks
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2 - Math.PI / 2;
+      const inner = i % 3 === 0 ? rad - 18 : rad - 10;
+      ctx.strokeStyle = i % 3 === 0 ? '#f2f0ea' : 'rgba(242, 240, 234, 0.4)';
+      ctx.lineWidth = i % 3 === 0 ? 3 : 1.5;
+      ctx.beginPath();
+      ctx.moveTo(dialX + Math.cos(a) * inner, dialY + Math.sin(a) * inner);
+      ctx.lineTo(dialX + Math.cos(a) * (rad - 4), dialY + Math.sin(a) * (rad - 4));
+      ctx.stroke();
+    }
+
+    // Sweep hand (1 rotation every 12 seconds for crisp delay comparison)
+    const sweepAngle = (elapsed / 12) * Math.PI * 2 - Math.PI / 2;
+    ctx.strokeStyle = '#e3b358';
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(dialX, dialY);
+    ctx.lineTo(dialX + Math.cos(sweepAngle) * (rad - 24), dialY + Math.sin(sweepAngle) * (rad - 24));
+    ctx.stroke();
+    ctx.fillStyle = '#f2f0ea';
+    ctx.beginPath();
+    ctx.arc(dialX, dialY, 6, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Digital timestamp & frame sequence
+    const totalTenths = Math.floor(elapsed * 10);
+    const secs = Math.floor(totalTenths / 10) % 60;
+    const mins = Math.floor(totalTenths / 600) % 60;
+    const tenths = totalTenths % 10;
+    const clockStr =
+      String(mins).padStart(2, '0') + ':' +
+      String(secs).padStart(2, '0') + '.' + tenths;
+
+    ctx.fillStyle = '#f2f0ea';
+    ctx.font = '700 32px ui-monospace, SFMono-Regular, Menlo, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(clockStr, dialX, dialY + rad + 48);
+
+    ctx.fillStyle = '#aeb6b1';
+    ctx.font = '500 14px ui-monospace, SFMono-Regular, Menlo, monospace';
+    ctx.fillText('FRAME #' + String(testFrameSeq).padStart(4, '0') + '  ·  ' + facing.toUpperCase(), dialX, dialY + rad + 74);
+
+    // Subtle top label inside calibration frame
+    ctx.fillStyle = 'rgba(215, 228, 222, 0.52)';
+    ctx.font = '600 12px system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('OPTICAL TEST SCENE · 480P / 15 FPS', 38, h - 38);
+  }
+
+  function encodeCurrentCapture(ts, activeToken) {
+    if (encoding || mode === 'idle' || paused) return;
+    if (typeof captureCanvas.toBlob !== 'function') return;
+    encoding = true;
+    try {
+      captureCanvas.toBlob(blob => {
+        encoding = false;
+        if (activeToken !== sessionToken || mode === 'idle' || paused) return;
+        pushFrame(blob, ts);
+      }, 'image/jpeg', jpegQuality);
+    } catch {
+      encoding = false;
+    }
+  }
+
+  function findDelayedIndex(nowMs) {
+    if (!ring.length) return -1;
+    const targetTs = nowMs - delaySec * 1000;
+    if (ring[0].ts > targetTs) return -1; // still filling delay window
+    for (let i = ring.length - 1; i >= 0; i--) {
+      if (ring[i].ts <= targetTs) return i;
+    }
+    return 0;
+  }
+
+  function updateBufferStatsUI() {
+    if (bufferStats) {
+      bufferStats.textContent = ring.length + ' / ' + MAX_FRAMES + ' · ' + formatMb(totalBufferBytes);
+    }
+  }
+
+  function updateScrubUI(nowMs) {
+    const active = mode !== 'idle' && ring.length > 0;
+    scrubInput.disabled = !active;
+    stepBackBtn.disabled = !active;
+    stepForwardBtn.disabled = !active;
+    togglePauseBtn.disabled = !active;
+
+    if (!active) {
+      scrubInput.min = '0';
+      scrubInput.max = '0';
+      scrubInput.value = '0';
+      scrubOldest.textContent = '-0.0s';
+      scrubCurrent.textContent = '0.0s · 0/0';
+      scrubNewest.textContent = t('now');
+      return;
+    }
+
+    const maxIdx = ring.length - 1;
+    const refTs = paused ? pausedAtMs : nowMs;
+    const oldestSec = Math.max(0, (refTs - ring[0].ts) / 1000);
+    scrubOldest.textContent = '-' + formatSec(oldestSec);
+    scrubNewest.textContent = t('now');
+    scrubInput.min = '0';
+    scrubInput.max = String(maxIdx);
+
+    const displayIdx = paused
+      ? Math.max(0, Math.min(maxIdx, scrubIndex))
+      : Math.max(0, Math.min(maxIdx, lastDisplayedFrameIndex >= 0 ? lastDisplayedFrameIndex : maxIdx));
+
+    if (document.activeElement !== scrubInput) {
+      scrubInput.value = String(displayIdx);
+    }
+
+    const offsetSec = Math.max(0, (refTs - ring[displayIdx].ts) / 1000);
+    scrubCurrent.textContent = '-' + formatSec(offsetSec) + ' · ' + (displayIdx + 1) + '/' + ring.length;
+  }
+
+  function updateStatusUI(nowMs = performance.now()) {
+    const active = mode !== 'idle';
+    statusPill.hidden = !active;
+    stopCamBtn.hidden = !active;
+    modeBadge.hidden = mode !== 'test';
+    zoomBadge.hidden = !active || zoom <= 1.01;
+    zoomBadge.textContent = zoom.toFixed(1).replace(/\.0$/, '') + '×';
+
+    if (!active) {
+      bufferBar.hidden = true;
+      return;
+    }
+
+    if (paused) {
+      statusDot.className = 'status-dot paused';
+      const idx = Math.max(0, Math.min(ring.length - 1, scrubIndex));
+      const offsetSec = ring.length ? Math.max(0, (pausedAtMs - ring[idx].ts) / 1000) : 0;
+      statusText.textContent = t('statusPaused', { sec: offsetSec.toFixed(1) });
+      bufferBar.hidden = true;
+      return;
+    }
+
+    const delayedIdx = findDelayedIndex(nowMs);
+    if (delayedIdx < 0) {
+      const elapsedSec = ring.length ? Math.max(0, (nowMs - ring[0].ts) / 1000) : 0;
+      const pct = Math.max(0, Math.min(100, (elapsedSec / delaySec) * 100));
+      statusDot.className = 'status-dot filling';
+      statusText.textContent = t('statusFilling', {
+        cur: elapsedSec.toFixed(1),
+        total: delaySec.toFixed(1)
+      });
+      bufferBar.hidden = false;
+      bufferFill.style.width = pct.toFixed(1) + '%';
+    } else {
+      const actualSec = Math.max(0, (nowMs - ring[delayedIdx].ts) / 1000);
+      statusDot.className = 'status-dot';
+      statusText.textContent = t('statusDelayed', { sec: actualSec.toFixed(1) });
+      bufferBar.hidden = true;
+    }
+  }
+
+  function updateControlsUI() {
+    for (const btn of delayBtns) {
+      btn.setAttribute('aria-pressed', String(Number(btn.dataset.delay) === delaySec));
+    }
+    togglePauseBtn.disabled = mode === 'idle' || ring.length === 0;
+    togglePauseBtn.setAttribute('aria-pressed', String(paused));
+    pauseIcon.hidden = paused;
+    playIcon.hidden = !paused;
+    pauseLabel.textContent = paused ? t('resume') : t('pause');
+    togglePauseBtn.setAttribute('aria-label', paused ? t('resume') : t('pause'));
+    toggleMirrorBtn.setAttribute('aria-pressed', String(mirrored));
+    zoomLabel.textContent = zoom.toFixed(1).replace(/\.0$/, '') + '×';
+    prefMirrorFront.checked = prefs.mirrorFront;
+    prefMirrorRear.checked = prefs.mirrorRear;
+    updateBufferStatsUI();
+  }
+
+  function stopLoop() {
+    if (rafId !== null) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+  }
+
+  function tick(nowMs) {
+    rafId = null;
+    if (mode === 'idle') return;
+    if (!document.hidden && !paused) {
+      // Capture at strictly throttled 15 fps
+      const shouldCapture = (nowMs - lastCaptureMs) >= FRAME_INTERVAL_MS - 1;
+      let capturedLive = false;
+      if (mode === 'camera') {
+        if (videoEl.readyState >= 2 && videoEl.videoWidth > 0) {
+          const { w, h } = computeCaptureSize(videoEl.videoWidth, videoEl.videoHeight);
+          syncCanvasSize(w, h);
+          if (shouldCapture) {
+            captureCtx.drawImage(videoEl, 0, 0, w, h);
+            lastCaptureMs = nowMs;
+            encodeCurrentCapture(nowMs, sessionToken);
+            capturedLive = true;
+          }
+        }
+      } else if (mode === 'test') {
+        if (shouldCapture) {
+          testFrameSeq++;
+          drawTestSceneFrame(nowMs);
+          lastCaptureMs = nowMs;
+          encodeCurrentCapture(nowMs, sessionToken);
+          capturedLive = true;
+        }
+      }
+
+      // Playback: either delayed frame from buffer or dimmed live preview while filling.
+      const delayedIdx = findDelayedIndex(nowMs);
+      if (delayedIdx >= 0) {
+        if (delayedIdx !== lastDisplayedFrameIndex) {
+          showBufferedFrame(delayedIdx);
+        }
+      } else if (mode === 'camera' && videoEl.readyState >= 2 && videoEl.videoWidth > 0) {
+        drawSourceToMirror(videoEl, videoEl.videoWidth, videoEl.videoHeight, true);
+      } else if (mode === 'test' && capturedLive) {
+        drawSourceToMirror(captureCanvas, capW, capH, true);
+      }
+
+      updateStatusUI(nowMs);
+      updateScrubUI(nowMs);
+      if (capturedLive) updateBufferStatsUI();
+    }
+    rafId = requestAnimationFrame(tick);
+  }
+
+  function startLoop() {
+    stopLoop();
+    rafId = requestAnimationFrame(tick);
+  }
+
+  function stopTracks() {
+    if (stream) {
+      try {
+        for (const track of stream.getTracks()) {
+          try { track.stop(); } catch {}
+        }
+      } catch {}
+      stream = null;
+    }
+    try { videoEl.srcObject = null; } catch {}
+  }
+
+  function stopSession(errorKey) {
+    sessionToken++;
+    stopLoop();
+    stopTracks();
+    mode = 'idle';
+    paused = false;
+    zoom = 1;
+    panX = 0;
+    panY = 0;
+    clearBuffer();
+    clearMirrorCanvas();
+    setOverlay(true, errorKey);
+    updateControlsUI();
+    updateStatusUI();
+    updateScrubUI(performance.now());
+  }
+
+  function mapCameraError(err) {
+    const name = err?.name || '';
+    if (name === 'NotAllowedError' || name === 'PermissionDeniedError') return 'errPermission';
+    if (name === 'NotFoundError' || name === 'DevicesNotFoundError') return 'errNoCamera';
+    if (name === 'NotReadableError' || name === 'TrackStartError') return 'errInUse';
+    return 'errGeneric';
+  }
+
+  async function requestCameraStream(targetFacing) {
+    const primaryConstraints = {
+      audio: false,
+      video: {
+        facingMode: { ideal: targetFacing },
+        width: { ideal: MAX_WIDTH },
+        height: { ideal: MAX_HEIGHT },
+        frameRate: { ideal: TARGET_FPS }
+      }
+    };
+    try {
+      return await navigator.mediaDevices.getUserMedia(primaryConstraints);
+    } catch (err) {
+      if (err?.name === 'OverconstrainedError' || err?.name === 'ConstraintNotSatisfiedError') {
+        return await navigator.mediaDevices.getUserMedia({
+          audio: false,
+          video: { facingMode: { ideal: targetFacing } }
+        });
+      }
+      throw err;
+    }
+  }
+
+  async function refreshCameraCount() {
+    if (!navigator.mediaDevices?.enumerateDevices) return null;
+    try {
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      cameraCountKnown = devices.filter(d => d.kind === 'videoinput').length;
+      return cameraCountKnown;
+    } catch {
+      return null;
+    }
+  }
+
+  async function startCamera(targetFacing = facing) {
+    if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+      stopSession('errHttps');
+      return;
+    }
+    const myToken = ++sessionToken;
+    stopLoop();
+    stopTracks();
+    clearBuffer();
+    paused = false;
+    setOverlay(false);
+
+    try {
+      const nextStream = await requestCameraStream(targetFacing);
+      if (myToken !== sessionToken) {
+        for (const tr of nextStream.getTracks()) {
+          try { tr.stop(); } catch {}
+        }
+        return;
+      }
+      stream = nextStream;
+      const track = stream.getVideoTracks()[0];
+      const settings = track?.getSettings?.() || {};
+      if (settings.facingMode === 'user' || settings.facingMode === 'environment') {
+        facing = settings.facingMode;
+      } else {
+        facing = targetFacing;
+      }
+      mirrored = facing === 'user' ? prefs.mirrorFront : prefs.mirrorRear;
+      videoEl.srcObject = stream;
+      await videoEl.play().catch(() => {});
+      if (myToken !== sessionToken) {
+        stopTracks();
+        return;
+      }
+      mode = 'camera';
+      lastCaptureMs = 0;
+      refreshCameraCount();
+      updateControlsUI();
+      updateStatusUI();
+      updateScrubUI(performance.now());
+      startLoop();
+    } catch (err) {
+      if (myToken !== sessionToken) return;
+      stopSession(mapCameraError(err));
+    }
+  }
+
+  function startTestScene() {
+    sessionToken++;
+    stopLoop();
+    stopTracks();
+    clearBuffer();
+    mode = 'test';
+    paused = false;
+    zoom = 1;
+    panX = 0;
+    panY = 0;
+    testStartMs = performance.now();
+    lastCaptureMs = 0;
+    testFrameSeq = 0;
+    // Start calibration scene unmirrored so clock digits & L/R markers read naturally;
+    // toggling Mirror immediately flips the image horizontally for verification.
+    mirrored = false;
+    setOverlay(false);
+    // Render first calibration frame synchronously so viewport is alive right away.
+    testFrameSeq = 1;
+    drawTestSceneFrame(testStartMs);
+    drawSourceToMirror(captureCanvas, capW, capH, true);
+    encodeCurrentCapture(testStartMs, sessionToken);
+    lastCaptureMs = testStartMs;
+    updateControlsUI();
+    updateStatusUI(testStartMs);
+    updateScrubUI(testStartMs);
+    startLoop();
+  }
+
+  function setDelay(sec) {
+    if (!DELAY_OPTIONS.includes(sec)) return;
+    delaySec = sec;
+    prefs.delaySec = sec;
+    savePrefs();
+    lastDisplayedFrameIndex = -1;
+    if (paused && ring.length) {
+      showBufferedFrame(Math.max(0, Math.min(ring.length - 1, scrubIndex)));
+    }
+    updateControlsUI();
+    updateStatusUI(performance.now());
+    updateScrubUI(performance.now());
+    showToast(t('toastDelay', { sec }));
+  }
+
+  function pauseAt(index) {
+    if (mode === 'idle' || !ring.length) return;
+    if (!paused) {
+      paused = true;
+      pausedAtMs = performance.now();
+    }
+    scrubIndex = Math.max(0, Math.min(ring.length - 1, index));
+    showBufferedFrame(scrubIndex);
+    updateControlsUI();
+    updateStatusUI(pausedAtMs);
+    updateScrubUI(pausedAtMs);
+  }
+
+  function togglePause() {
+    if (mode === 'idle' || !ring.length) return;
+    if (!paused) {
+      const delayedIdx = findDelayedIndex(performance.now());
+      const startIdx = delayedIdx >= 0 ? delayedIdx : ring.length - 1;
+      pauseAt(startIdx);
+    } else {
+      const shiftMs = Math.max(0, performance.now() - pausedAtMs);
+      // Shift ring timestamps forward so delay playback resumes seamlessly without gaps.
+      for (const item of ring) item.ts += shiftMs;
+      if (mode === 'test') testStartMs += shiftMs;
+      paused = false;
+      scrubIndex = -1;
+      lastDisplayedFrameIndex = -1;
+      lastCaptureMs = 0;
+      updateControlsUI();
+      updateStatusUI(performance.now());
+      updateScrubUI(performance.now());
+    }
+  }
+
+  function stepFrame(delta) {
+    if (mode === 'idle' || !ring.length) return;
+    const base = paused
+      ? scrubIndex
+      : (lastDisplayedFrameIndex >= 0 ? lastDisplayedFrameIndex : ring.length - 1);
+    pauseAt(base + delta);
+  }
+
+  function toggleMirror() {
+    mirrored = !mirrored;
+    if (mode !== 'test') {
+      if (facing === 'user') prefs.mirrorFront = mirrored;
+      else prefs.mirrorRear = mirrored;
+      savePrefs();
+    }
+    // Apply immediately even when paused!
+    if (paused && currentFrameSource) {
+      renderCurrentFrame(false);
+    } else if (mode === 'test' && currentFrameSource) {
+      renderCurrentFrame(findDelayedIndex(performance.now()) < 0);
+    }
+    updateControlsUI();
+    showToast(mirrored ? t('toastMirrorOn') : t('toastMirrorOff'));
+  }
+
+  function setZoom(nextZoom, resetPan = false) {
+    zoom = Math.max(1, Math.min(3, Math.round(nextZoom * 100) / 100));
+    if (resetPan || zoom <= 1) {
+      panX = 0;
+      panY = 0;
+    }
+    clampPan();
+    if (paused && currentFrameSource) {
+      renderCurrentFrame(false);
+    } else if (mode !== 'idle' && currentFrameSource) {
+      renderCurrentFrame(findDelayedIndex(performance.now()) < 0);
+    }
+    updateControlsUI();
+    updateStatusUI(performance.now());
+  }
+
+  function cycleZoom() {
+    const idx = ZOOM_STEPS.findIndex(z => z > zoom + 0.05);
+    const next = idx >= 0 ? ZOOM_STEPS[idx] : ZOOM_STEPS[0];
+    setZoom(next, next === 1);
+  }
+
+  async function flipCamera() {
+    const nextFacing = facing === 'user' ? 'environment' : 'user';
+    if (mode === 'test') {
+      facing = nextFacing;
+      mirrored = facing === 'user' ? prefs.mirrorFront : prefs.mirrorRear;
+      updateControlsUI();
+      showToast(facing === 'user' ? t('toastFrontCam') : t('toastRearCam'));
+      return;
+    }
+    if (mode === 'camera') {
+      if (cameraCountKnown !== null && cameraCountKnown < 2) {
+        showToast(t('toastSingleCam'));
+        return;
+      }
+      await startCamera(nextFacing);
+      if (mode === 'camera') {
+        showToast(facing === 'user' ? t('toastFrontCam') : t('toastRearCam'));
+      }
+      return;
+    }
+    // Idle: remember desired camera for next start.
+    facing = nextFacing;
+    mirrored = facing === 'user' ? prefs.mirrorFront : prefs.mirrorRear;
+    updateControlsUI();
+    showToast(facing === 'user' ? t('toastFrontCam') : t('toastRearCam'));
+  }
+
+  // Share (R053 — placed inside Help dialog for pure personal tool)
+  async function shareApp() {
+    shareStatus.textContent = '';
+    shareUrlBox.hidden = true;
+    const shareData = {
+      title: t('appName'),
+      text: t('shareText'),
+      url: CANONICAL_URL
+    };
+    if (typeof navigator.share === 'function') {
+      try {
+        await navigator.share(shareData);
+        shareStatus.textContent = t('shareDone');
+        return;
+      } catch (err) {
+        if (err?.name === 'AbortError') return;
+      }
+    }
+    if (navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(CANONICAL_URL);
+        shareStatus.textContent = t('shareCopied');
+        showToast(t('shareCopied'));
+        return;
+      } catch {}
+    }
+    shareUrlBox.hidden = false;
+    shareUrlBox.value = CANONICAL_URL;
+    shareUrlBox.focus();
+    shareUrlBox.select();
+    shareStatus.textContent = t('shareFallback');
+  }
+
+  // Canvas pointer gestures (double-tap zoom, pinch zoom, drag pan)
+  mirrorCanvas.addEventListener('pointerdown', event => {
+    if (mode === 'idle') return;
+    mirrorCanvas.setPointerCapture?.(event.pointerId);
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (pointers.size === 1) {
+      const now = performance.now();
+      if (now - lastTapMs < 280) {
+        lastTapMs = 0;
+        setZoom(zoom > 1.2 ? 1 : 2, zoom > 1.2);
+      } else {
+        lastTapMs = now;
+      }
+      if (zoom > 1) mirrorCanvas.classList.add('dragging');
+    } else if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      lastPinchDist = Math.hypot(a.x - b.x, a.y - b.y);
+    }
+  });
+
+  mirrorCanvas.addEventListener('pointermove', event => {
+    if (!pointers.has(event.pointerId)) return;
+    const prev = pointers.get(event.pointerId);
+    const next = { x: event.clientX, y: event.clientY };
+    pointers.set(event.pointerId, next);
+
+    if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      const dist = Math.hypot(a.x - b.x, a.y - b.y);
+      if (lastPinchDist > 8 && dist > 8) {
+        setZoom(zoom * (dist / lastPinchDist));
+      }
+      lastPinchDist = dist;
+      return;
+    }
+
+    if (pointers.size === 1 && zoom > 1) {
+      const rect = mirrorCanvas.getBoundingClientRect();
+      const sx = rect.width ? mirrorCanvas.width / rect.width : 1;
+      const sy = rect.height ? mirrorCanvas.height / rect.height : 1;
+      panX += (next.x - prev.x) * sx;
+      panY += (next.y - prev.y) * sy;
+      clampPan();
+      if (paused && currentFrameSource) renderCurrentFrame(false);
+    }
+  });
+
+  function endPointer(event) {
+    pointers.delete(event.pointerId);
+    if (pointers.size < 2) lastPinchDist = 0;
+    if (pointers.size === 0) mirrorCanvas.classList.remove('dragging');
+  }
+  mirrorCanvas.addEventListener('pointerup', endPointer);
+  mirrorCanvas.addEventListener('pointercancel', endPointer);
+
+  mirrorCanvas.addEventListener('wheel', event => {
+    if (mode === 'idle') return;
+    event.preventDefault();
+    const factor = event.deltaY < 0 ? 1.15 : 0.87;
+    setZoom(zoom * factor, false);
+  }, { passive: false });
+
+  // Event bindings
+  startCamBtn.onclick = () => { startCamera(facing); };
+  startTestBtn.onclick = () => { startTestScene(); };
+  stopCamBtn.onclick = () => { stopSession(); };
+  zoomBadge.onclick = () => { setZoom(1, true); };
+
+  for (const btn of delayBtns) {
+    btn.onclick = () => setDelay(Number(btn.dataset.delay));
+  }
+  togglePauseBtn.onclick = () => togglePause();
+  flipCamBtn.onclick = () => { flipCamera(); };
+  toggleMirrorBtn.onclick = () => toggleMirror();
+  toggleZoomBtn.onclick = () => cycleZoom();
+  stepBackBtn.onclick = () => stepFrame(-1);
+  stepForwardBtn.onclick = () => stepFrame(1);
+
+  scrubInput.addEventListener('input', () => {
+    if (mode === 'idle' || !ring.length) return;
+    pauseAt(Number(scrubInput.value));
+  });
+
+  helpBtn.onclick = () => {
+    shareStatus.textContent = '';
+    shareUrlBox.hidden = true;
+    updateBufferStatsUI();
+    helpDialog.showModal();
+  };
+
+  shareAppBtn.onclick = () => { shareApp(); };
+
+  prefMirrorFront.onchange = () => {
+    prefs.mirrorFront = prefMirrorFront.checked;
+    savePrefs();
+    if (facing === 'user') {
+      mirrored = prefs.mirrorFront;
+      if (paused && currentFrameSource) renderCurrentFrame(false);
+      updateControlsUI();
+    }
+  };
+
+  prefMirrorRear.onchange = () => {
+    prefs.mirrorRear = prefMirrorRear.checked;
+    savePrefs();
+    if (facing === 'environment') {
+      mirrored = prefs.mirrorRear;
+      if (paused && currentFrameSource) renderCurrentFrame(false);
+      updateControlsUI();
+    }
+  };
+
+  resetPrefsBtn.onclick = () => {
+    prefs = { ...DEFAULT_PREFS };
+    savePrefs();
+    delaySec = prefs.delaySec;
+    mirrored = facing === 'user' ? prefs.mirrorFront : prefs.mirrorRear;
+    if (paused && currentFrameSource) renderCurrentFrame(false);
+    updateControlsUI();
+    updateStatusUI(performance.now());
+    showToast(t('toastPrefsReset'));
+  };
+
+  crashResetBtn.onclick = () => {
+    deleteStorage(STORAGE_PREFS_KEY);
+    deleteStorage(STORAGE_LANG_KEY);
+    history.go(0);
+  };
+
+  // Keyboard shortcuts
+  document.addEventListener('keydown', event => {
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    const tag = event.target?.tagName;
+    if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+
+    if (event.key === '?' || (event.key === '/' && event.shiftKey)) {
+      event.preventDefault();
+      if (helpDialog.open) helpDialog.close();
+      else {
+        updateBufferStatsUI();
+        helpDialog.showModal();
+      }
+      return;
+    }
+
+    if (event.key === 'Escape') {
+      if (!helpDialog.open && zoom > 1) {
+        event.preventDefault();
+        setZoom(1, true);
+      }
+      return;
+    }
+
+    if (helpDialog.open) return;
+
+    if (event.key === ' ') {
+      if (mode !== 'idle' && ring.length) {
+        event.preventDefault();
+        togglePause();
+      }
+    } else if (event.key === 'ArrowLeft') {
+      if (mode !== 'idle' && ring.length) {
+        event.preventDefault();
+        stepFrame(-1);
+      }
+    } else if (event.key === 'ArrowRight') {
+      if (mode !== 'idle' && ring.length) {
+        event.preventDefault();
+        stepFrame(1);
+      }
+    } else if (event.key === '1') {
+      setDelay(3);
+    } else if (event.key === '2') {
+      setDelay(5);
+    } else if (event.key === '3') {
+      setDelay(10);
+    } else if (event.key.toLowerCase() === 'm') {
+      toggleMirror();
+    } else if (event.key.toLowerCase() === 'z') {
+      cycleZoom();
+    } else if (event.key.toLowerCase() === 'c') {
+      flipCamera();
+    }
+  });
+
+  // Tab visibility & page unload lifecycle cleanup
+  let hiddenAtMs = 0;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      hiddenAtMs = performance.now();
+      stopLoop();
+    } else if (mode !== 'idle') {
+      if (hiddenAtMs && !paused) {
+        const delta = Math.max(0, performance.now() - hiddenAtMs);
+        for (const item of ring) item.ts += delta;
+        if (mode === 'test') testStartMs += delta;
+      }
+      hiddenAtMs = 0;
+      startLoop();
+    }
+  });
+
+  window.addEventListener('pagehide', () => {
+    stopLoop();
+    stopTracks();
+    releaseCurrentFrame();
+  });
+
+  // Read-only telemetry getter for automated diagnostics (no sensitive data).
+  Object.defineProperty(window, '__delayMirrorState', {
+    get() {
+      return {
+        mode,
+        paused,
+        delaySec,
+        facing,
+        mirrored,
+        zoom,
+        frames: ring.length,
+        maxFrames: MAX_FRAMES,
+        bufferBytes: totalBufferBytes,
+        maxBufferBytes: MAX_BUFFER_BYTES,
+        capWidth: capW,
+        capHeight: capH,
+        targetFps: TARGET_FPS,
+        jpegQuality
+      };
+    }
+  });
+
+  // Initial paint
+  clearMirrorCanvas();
+  translate();
+})();
+</script>
+</body>
+</html>

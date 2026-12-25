@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#f2f0ea">
+  <meta name="description" content="Delay Mirror — a private, offline camera mirror with 3, 5, or 10 second delay, frame scrubbing, flip, and zoom. Zero uploads, stored only in memory.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Delay Mirror">
+  <meta property="og:description" content="See the back of your hair, outfit, or form with a 3/5/10s delayed camera mirror. 100% local memory buffer, zero uploads, works offline.">
+  <meta property="og:url" content="https://peterkuo.github.io/delay-mirror/">
+  <meta property="og:image" content="https://peterkuo.github.io/delay-mirror/icons/app-512.png">
+  <title>Delay Mirror</title>
+  <!-- web:head -->
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/app-192.png">
+  <link rel="apple-touch-icon" href="./icons/app-180.png">
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./version.js"></script>
+  <script defer src="./locales.js"></script>
+  <script defer src="./app.js"></script>
+  <script defer src="./site.js"></script>
+  <script defer src="./download.js"></script>
+  <script defer src="./versions.js"></script>
+  <!-- /web:head -->
+</head>
+<body>
+  <div id="crashBanner" class="crash-banner" role="alert" hidden>
+    <span data-text="crashMessage">Something went wrong. You can safely reset preferences and reload.</span>
+    <button id="crashReset" type="button" data-text="crashReload">Reset &amp; reload</button>
+  </div>
+
+  <main>
+    <header class="topbar">
+      <div class="brand-group">
+        <strong id="appTitle" data-text="appName">Delay Mirror</strong>
+        <span class="ver-meta" dir="ltr"><small id="version">v001</small><small class="beta-tag"> · Beta</small><small class="byline"> by TaiOne</small></span>
+      </div>
+      <div class="header-actions">
+        <select id="language" aria-label="Language"></select>
+        <button id="help" type="button" class="icon-btn" aria-label="Help" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9.5"/>
+            <path d="M9.6 9.3a2.5 2.5 0 0 1 4.7 1.1c0 1.7-2.3 2.1-2.3 3.7"/>
+            <circle cx="12" cy="17.2" r="0.6" fill="currentColor" stroke="none"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <section class="mirror-stage" id="stage" aria-label="Mirror viewport">
+      <canvas id="mirrorCanvas" width="640" height="480" aria-label="Delayed mirror view"></canvas>
+
+      <div class="hud-top" aria-live="polite">
+        <div class="status-pill" id="statusPill" hidden>
+          <span class="status-dot" id="statusDot" aria-hidden="true"></span>
+          <span id="statusText" dir="ltr">5.0s</span>
+          <span id="modeBadge" class="mode-badge" hidden data-text="testBadge">TEST</span>
+        </div>
+        <div class="hud-right">
+          <button id="zoomBadge" type="button" class="hud-btn" hidden dir="ltr" aria-label="Reset zoom">1.0×</button>
+          <button id="stopCam" type="button" class="hud-btn hud-stop" hidden aria-label="Stop camera">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true">
+              <rect x="6" y="6" width="12" height="12" rx="2.5"/>
+            </svg>
+            <span data-text="stop">Stop</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="buffer-bar" id="bufferBar" hidden aria-hidden="true">
+        <div class="buffer-fill" id="bufferFill"></div>
+      </div>
+
+      <div class="stage-overlay" id="idleOverlay">
+        <div class="overlay-card">
+          <div class="overlay-mark" aria-hidden="true">
+            <svg viewBox="0 0 48 48" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="9" y="8" width="22" height="32" rx="5" opacity="0.4"/>
+              <rect x="17" y="8" width="22" height="32" rx="5"/>
+              <path d="M23 16l6-4"/>
+              <path d="M23 23l10-7"/>
+            </svg>
+          </div>
+          <p class="overlay-note" id="overlayMessage" data-text="idleHint">Choose a delay, start the camera, and turn around. Frames stay strictly in device memory and are never uploaded or saved.</p>
+          <div class="overlay-actions">
+            <button id="startCam" type="button" class="btn-primary">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 8.5A2.5 2.5 0 0 1 5.5 6H13a2.5 2.5 0 0 1 2.5 2.5v7A2.5 2.5 0 0 1 13 18H5.5A2.5 2.5 0 0 1 3 15.5z"/>
+                <path d="M15.5 10.5l5-3v9l-5-3z"/>
+              </svg>
+              <span data-text="startCamera">Start camera</span>
+            </button>
+            <button id="startTest" type="button" class="btn-secondary">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="8.5"/>
+                <path d="M12 7.5V12l3 2"/>
+              </svg>
+              <span data-text="startTest">Test scene</span>
+            </button>
+          </div>
+          <p class="overlay-privacy" data-text="privacyShort">480p · 15 fps · Max 10s RAM buffer · Zero upload</p>
+        </div>
+      </div>
+
+      <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    </section>
+
+    <section class="control-deck" aria-label="Controls">
+      <div class="scrub-row" dir="ltr">
+        <button id="stepBack" type="button" class="step-btn" disabled aria-label="Previous frame">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14.5 6L8.5 12l6 6"/>
+          </svg>
+        </button>
+        <div class="scrub-center">
+          <input id="scrub" type="range" min="0" max="0" step="1" value="0" disabled aria-label="Frame timeline">
+          <div class="scrub-meta" dir="ltr">
+            <span id="scrubOldest">-0.0s</span>
+            <span id="scrubCurrent" class="scrub-current">0.0s · 0/0</span>
+            <span id="scrubNewest" data-text="now">Now</span>
+          </div>
+        </div>
+        <button id="stepForward" type="button" class="step-btn" disabled aria-label="Next frame">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9.5 6l6 6-6 6"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="primary-controls">
+        <div class="delay-group" role="group" aria-label="Delay duration">
+          <button id="delay3" type="button" class="seg-btn" data-delay="3" aria-pressed="false" dir="ltr">3s</button>
+          <button id="delay5" type="button" class="seg-btn" data-delay="5" aria-pressed="true" dir="ltr">5s</button>
+          <button id="delay10" type="button" class="seg-btn" data-delay="10" aria-pressed="false" dir="ltr">10s</button>
+        </div>
+
+        <button id="togglePause" type="button" class="play-btn" disabled aria-pressed="false" aria-label="Pause">
+          <svg id="pauseIcon" viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true">
+            <rect x="6.5" y="5.5" width="4" height="13" rx="1.2"/>
+            <rect x="13.5" y="5.5" width="4" height="13" rx="1.2"/>
+          </svg>
+          <svg id="playIcon" viewBox="0 0 24 24" width="22" height="22" fill="currentColor" hidden aria-hidden="true">
+            <path d="M7.5 5.5v13l10.5-6.5z"/>
+          </svg>
+          <span id="pauseLabel" data-text="pause">Pause</span>
+        </button>
+
+        <div class="tool-group">
+          <button id="flipCam" type="button" class="tool-btn" aria-label="Switch camera">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4.5 9.5a7.5 7.5 0 0 1 13.4-3l1.6 1.8"/>
+              <path d="M19.5 4.5v3.8h-3.8"/>
+              <path d="M19.5 14.5a7.5 7.5 0 0 1-13.4 3L4.5 15.7"/>
+              <path d="M4.5 19.5v-3.8h3.8"/>
+            </svg>
+            <span class="tool-text" data-text="flip">Flip</span>
+          </button>
+
+          <button id="toggleMirror" type="button" class="tool-btn" aria-pressed="true" aria-label="Mirror horizontally">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 4v16" stroke-dasharray="2.5 2.5"/>
+              <path d="M4 16.5L9.5 7.5v9z"/>
+              <path d="M20 16.5l-5.5-9v9z"/>
+            </svg>
+            <span class="tool-text" data-text="mirror">Mirror</span>
+          </button>
+
+          <button id="toggleZoom" type="button" class="tool-btn" aria-label="Zoom">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="10.8" cy="10.8" r="6.2"/>
+              <path d="M15.4 15.4L20 20"/>
+              <path d="M8.5 10.8h4.6M10.8 8.5v4.6"/>
+            </svg>
+            <span class="tool-text" id="zoomLabel" dir="ltr">1×</span>
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="helpDialog" aria-labelledby="guide">
+    <form method="dialog" class="dialog-head">
+      <h2 id="guide" data-text="help">Help</h2>
+      <button id="close" type="submit" class="icon-btn" aria-label="Close">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <path d="M6 6l12 12M18 6L6 18"/>
+        </svg>
+      </button>
+    </form>
+
+    <div class="share-box">
+      <button id="shareApp" type="button" class="btn-secondary share-btn">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 15V4"/>
+          <path d="M8 8l4-4 4 4"/>
+          <path d="M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/>
+        </svg>
+        <span data-text="shareApp">Share Delay Mirror</span>
+      </button>
+      <span id="shareStatus" class="share-status" role="status"></span>
+      <input id="shareUrlBox" class="share-url-box" type="text" readonly hidden dir="ltr" value="https://peterkuo.github.io/delay-mirror/" aria-label="Share URL">
+    </div>
+
+    <div class="guide-section">
+      <h3 data-text="howTitle">How to use</h3>
+      <p data-text="howDelay">Select 3s, 5s, or 10s, tap Start camera, and turn around once the buffer bar fills. A dimmed live preview appears while filling so you can frame yourself first.</p>
+      <p data-text="howScrub">Tap Pause to freeze the recent frames, then drag the timeline or use the ‹ / › buttons to step frame by frame.</p>
+      <p data-text="howView">Use Flip to switch front and rear cameras, Mirror to flip left and right even while paused, and Zoom (1× to 3×, double-tap, wheel, or pinch) plus drag to inspect details.</p>
+      <p data-text="howTest">No camera available? Tap Test scene to run the offline calibration view and verify delay, scrubbing, mirroring, and zoom.</p>
+      <p data-text="howKeys">Desktop shortcuts: Space pause/play, ←/→ step frame, 1/2/3 delay, M mirror, Z zoom, C flip camera, Esc close/reset zoom, ? help.</p>
+    </div>
+
+    <div class="guide-section">
+      <h3 data-text="prefsTitle">Preferences &amp; memory</h3>
+      <div class="pref-row">
+        <span data-text="bufferStatusLabel">Buffer</span>
+        <span id="bufferStats" class="mono-stat" dir="ltr">0 / 150 · 0.0 MB</span>
+      </div>
+      <label class="pref-toggle">
+        <input id="prefMirrorFront" type="checkbox" checked>
+        <span data-text="prefMirrorFrontLabel">Mirror front camera by default</span>
+      </label>
+      <label class="pref-toggle">
+        <input id="prefMirrorRear" type="checkbox">
+        <span data-text="prefMirrorRearLabel">Mirror rear camera by default</span>
+      </label>
+      <button id="resetPrefs" type="button" class="btn-subtle" data-text="resetPrefs">Reset preferences</button>
+    </div>
+
+    <div class="guide-section">
+      <h3 data-text="privacyTitle">Privacy &amp; safety</h3>
+      <p data-text="privacyDetail">Video stays strictly inside a local RAM Canvas Ring Buffer capped at 480p, 15 fps, and 10 seconds (about 5–10 MB maximum). Nothing is uploaded, recorded to disk, or saved to your photo library.</p>
+    </div>
+
+    <!-- web:install -->
+    <div class="guide-section install-section">
+      <button id="update" type="button" data-text="checkUpdate" hidden>Check for updates and install</button>
+      <p data-text="browserUpdates"></p>
+      <span id="updateStatus" role="status"></span>
+      <a id="offline" href="./offline.html" download="delay-mirror.html">
+        <span data-text="download">Download offline HTML</span> <small dir="ltr">Ctrl+S · ⌘S</small>
+      </a>
+      <p data-text="downloadHelp"></p>
+      <details id="versions">
+        <summary data-text="pastTitle">Version history</summary>
+        <div class="current-version"><span data-text="pastCurrent">Current version</span> <bdi id="activeVersion" dir="ltr"></bdi></div>
+        <p data-text="pastHint"></p>
+        <p id="versionNotice" role="status" hidden></p>
+        <ul id="pastVersions"></ul>
+        <button id="allVersions" type="button" data-text="pastAll" hidden>Show all versions</button>
+      </details>
+      <h3>iPhone / iPad</h3>
+      <p data-text="installApple"></p>
+      <h3>Android</h3>
+      <p data-text="installAndroid"></p>
+    </div>
+    <!-- /web:install -->
+
+    <footer>
+      <p data-text="author"></p>
+      <a href="./LICENSE" dir="ltr">© 2026 TaiOne · MIT License</a>
+      <a id="moreApps" class="more-apps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="moreApps">View more apps by TaiOne ↗</a>
+    </footer>
+  </dialog>
+</body>
+</html>
