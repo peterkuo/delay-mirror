@@ -339,11 +339,13 @@ test('delay-mirror guardrails: 480p / 15fps / max 10s / 10MB cap, R042, R053, ze
   assert.match(app, /MAX_HEIGHT = 480/);
   assert.match(app, /TARGET_FPS = 15/);
   assert.match(app, /MAX_DELAY_SEC = 10/);
+  assert.match(app, /MAX_FRAMES = TARGET_FPS \* MAX_DELAY_SEC \+ 15/);
   assert.match(app, /MAX_BUFFER_BYTES = 10 \* 1024 \* 1024/);
   assert.match(app, /audio:\s*false/);
   assert.doesNotMatch(app, /AudioContext|<audio/i);
   assert.match(html, /by TaiOne/);
   assert.match(html, /· Beta/);
+  assert.match(html, /id="toast"[^>]*popover="manual"/);
   assert.match(html, /https:\/\/peterkuo\.github\.io\/webApps\//);
   assert.match(html, /<dialog\b[^>]*id="helpDialog"[\s\S]*?id="shareApp"[\s\S]*?<\/dialog>/);
   assert.doesNotMatch(app, /sessionStorage|indexedDB|document\.cookie|localStorage\.clear/i);

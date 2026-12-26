@@ -24,9 +24,9 @@
 }
 
 @media (max-width: 900px) and (orientation: portrait) {
-  :root { --top-gap: 40px; }
+  :root { --top-gap: 14px; }
   @supports (height: 1svh) {
-    :root { --top-gap: clamp(40px, 6svh, 64px); }
+    :root { --top-gap: clamp(14px, 2.2svh, 24px); }
   }
 }
 
@@ -285,17 +285,18 @@ button:not(:disabled):active {
 
 .hud-btn {
   pointer-events: auto;
-  min-width: 36px;
-  min-height: 36px;
-  padding: 4px 10px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 12px;
   border-radius: 999px;
   background: var(--glass-surface);
   color: #f4f3ee;
   border: 1px solid rgba(255, 255, 255, 0.16);
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  font-size: 0.8rem;
+  justify-content: center;
+  gap: 6px;
+  font-size: 0.84rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   backdrop-filter: blur(8px);
@@ -303,9 +304,10 @@ button:not(:disabled):active {
 
 .hud-btn[hidden] { display: none; }
 
-.hud-stop:hover {
-  background: rgba(143, 59, 50, 0.92);
-  border-color: rgba(255, 255, 255, 0.25);
+.hud-stop:hover,
+.hud-stop.armed {
+  background: rgba(143, 59, 50, 0.94);
+  border-color: rgba(255, 255, 255, 0.34);
 }
 
 .buffer-bar {
@@ -424,22 +426,27 @@ dialog .btn-secondary {
 }
 
 .toast {
-  position: absolute;
-  bottom: 14px;
-  left: 50%;
+  position: fixed;
+  inset: auto auto max(22px, calc(env(safe-area-inset-bottom, 0px) + 16px)) 50%;
+  margin: 0;
   transform: translateX(-50%);
-  z-index: 8;
-  max-width: calc(100% - 24px);
-  padding: 7px 14px;
+  z-index: 200;
+  max-width: min(calc(100vw - 24px), 28rem);
+  padding: 8px 16px;
   border-radius: 999px;
-  background: rgba(21, 25, 23, 0.9);
+  background: rgba(21, 25, 23, 0.92);
   color: #f4f3ee;
-  font-size: 0.85rem;
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  font-size: 0.86rem;
+  border: 1px solid rgba(255, 255, 255, 0.18);
   opacity: 0;
   pointer-events: none;
   transition: opacity 180ms ease;
   text-align: center;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22);
+}
+
+.toast:popover-open {
+  display: block;
 }
 
 .toast.show { opacity: 1; }
@@ -455,12 +462,62 @@ dialog .btn-secondary {
   gap: 10px;
 }
 
+.deck-top {
+  min-height: 46px;
+  display: flex;
+  align-items: center;
+}
+
+.idle-bar {
+  width: 100%;
+  min-height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.idle-bar[hidden] { display: none; }
+
+.idle-bar-note {
+  font-size: 0.82rem;
+  color: var(--ink-soft);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.btn-idle-test {
+  min-height: 44px;
+  padding: 6px 14px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.btn-idle-test:hover {
+  background: #dedad0;
+}
+
 .scrub-row {
+  width: 100%;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
 }
+
+.scrub-row[hidden] { display: none; }
 
 .step-btn {
   width: var(--tap-min);
@@ -563,6 +620,7 @@ dialog .btn-secondary {
   white-space: nowrap;
 }
 
+.play-btn[hidden] { display: none; }
 .play-btn svg[hidden] { display: none; }
 
 .play-btn[aria-pressed="true"] {

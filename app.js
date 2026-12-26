@@ -16,7 +16,7 @@
   const DELAY_OPTIONS = [3, 5, 10];
   const DEFAULT_DELAY_SEC = 5;
   const MAX_DELAY_SEC = 10;
-  const MAX_FRAMES = TARGET_FPS * MAX_DELAY_SEC; // 150 frames
+  const MAX_FRAMES = TARGET_FPS * MAX_DELAY_SEC + 15; // 165 frames (~1s headroom so 10s delay never starves)
   const MAX_BUFFER_BYTES = 10 * 1024 * 1024; // 10 MB hard ceiling
   const ZOOM_STEPS = [1, 1.5, 2, 3];
 
@@ -95,6 +95,9 @@
   const startCamBtn = el('startCam');
   const startTestBtn = el('startTest');
   const stopCamBtn = el('stopCam');
+  const stopLabel = el('stopLabel');
+  const idleBar = el('idleBar');
+  const scrubRow = el('scrubRow');
   const statusPill = el('statusPill');
   const statusDot = el('statusDot');
   const statusText = el('statusText');
@@ -151,6 +154,8 @@
   let panX = 0;
   let panY = 0;
   let toastTimer = null;
+  let stopArmed = false;
+  let stopArmTimer = null;
   let rafId = null;
   let lastCaptureMs = 0;
   let testStartMs = 0;
@@ -205,9 +210,29 @@
 
   function showToast(msg) {
     toastEl.textContent = msg;
+    if (typeof toastEl.showPopover === 'function') {
+      try {
+        if (!toastEl.matches(':popover-open')) toastEl.showPopover();
+      } catch {}
+    }
     toastEl.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 1800);
+    toastTimer = setTimeout(() => {
+      toastEl.classList.remove('show');
+      if (typeof toastEl.hidePopover === 'function') {
+        try {
+          if (toastEl.matches(':popover-open')) toastEl.hidePopover();
+        } catch {}
+      }
+    }, 2000);
+  }
+
+  function disarmStop() {
+    stopArmed = false;
+    clearTimeout(stopArmTimer);
+    stopArmTimer = null;
+    stopCamBtn.classList.remove('armed');
+    if (stopLabel) stopLabel.textContent = t('stop');
   }
 
   function setOverlay(show, errorKey) {
@@ -615,7 +640,7 @@
     ctx.fillStyle = 'rgba(215, 228, 222, 0.52)';
     ctx.font = '600 12px system-ui, sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText('OPTICAL TEST SCENE · 480P / 15 FPS', 38, h - 38);
+    ctx.fillText('TEST SCENE · DELAY CALIBRATION', 38, h - 38);
   }
 
   function encodeCurrentCapture(ts, activeToken) {
@@ -728,10 +753,17 @@
   }
 
   function updateControlsUI() {
+    const active = mode !== 'idle';
+    if (idleBar) idleBar.hidden = active;
+    if (scrubRow) scrubRow.hidden = !active;
+    startCamBtn.hidden = active;
+    togglePauseBtn.hidden = !active;
+    toggleZoomBtn.disabled = !active;
+
     for (const btn of delayBtns) {
       btn.setAttribute('aria-pressed', String(Number(btn.dataset.delay) === delaySec));
     }
-    togglePauseBtn.disabled = mode === 'idle' || ring.length === 0;
+    togglePauseBtn.disabled = !active || ring.length === 0;
     togglePauseBtn.setAttribute('aria-pressed', String(paused));
     pauseIcon.hidden = paused;
     playIcon.hidden = !paused;
@@ -739,6 +771,7 @@
     togglePauseBtn.setAttribute('aria-label', paused ? t('resume') : t('pause'));
     toggleMirrorBtn.setAttribute('aria-pressed', String(mirrored));
     zoomLabel.textContent = zoom.toFixed(1).replace(/\.0$/, '') + '×';
+    if (stopLabel && !stopArmed) stopLabel.textContent = t('stop');
     prefMirrorFront.checked = prefs.mirrorFront;
     prefMirrorRear.checked = prefs.mirrorRear;
     updateBufferStatsUI();
@@ -756,7 +789,7 @@
     if (mode === 'idle') return;
     if (!document.hidden && !paused) {
       // Capture at strictly throttled 15 fps
-      const shouldCapture = (nowMs - lastCaptureMs) >= FRAME_INTERVAL_MS - 1;
+      const shouldCapture = lastCaptureMs === 0 || (nowMs - lastCaptureMs) >= FRAME_INTERVAL_MS;
       let capturedLive = false;
       if (mode === 'camera') {
         if (videoEl.readyState >= 2 && videoEl.videoWidth > 0) {
@@ -817,6 +850,7 @@
 
   function stopSession(errorKey) {
     sessionToken++;
+    disarmStop();
     stopLoop();
     stopTracks();
     mode = 'idle';
@@ -971,6 +1005,7 @@
     if (!paused) {
       paused = true;
       pausedAtMs = performance.now();
+      stopLoop();
     }
     scrubIndex = Math.max(0, Math.min(ring.length - 1, index));
     showBufferedFrame(scrubIndex);
@@ -997,6 +1032,7 @@
       updateControlsUI();
       updateStatusUI(performance.now());
       updateScrubUI(performance.now());
+      startLoop();
     }
   }
 
@@ -1052,14 +1088,22 @@
     if (mode === 'test') {
       facing = nextFacing;
       mirrored = facing === 'user' ? prefs.mirrorFront : prefs.mirrorRear;
+      if (paused && currentFrameSource) {
+        renderCurrentFrame(false);
+      } else if (currentFrameSource) {
+        renderCurrentFrame(findDelayedIndex(performance.now()) < 0);
+      }
       updateControlsUI();
       showToast(facing === 'user' ? t('toastFrontCam') : t('toastRearCam'));
       return;
     }
     if (mode === 'camera') {
       if (cameraCountKnown !== null && cameraCountKnown < 2) {
-        showToast(t('toastSingleCam'));
-        return;
+        await refreshCameraCount();
+        if (cameraCountKnown !== null && cameraCountKnown < 2) {
+          showToast(t('toastSingleCam'));
+          return;
+        }
       }
       await startCamera(nextFacing);
       if (mode === 'camera') {
@@ -1145,12 +1189,16 @@
 
     if (pointers.size === 1 && zoom > 1) {
       const rect = mirrorCanvas.getBoundingClientRect();
-      const sx = rect.width ? mirrorCanvas.width / rect.width : 1;
-      const sy = rect.height ? mirrorCanvas.height / rect.height : 1;
-      panX += (next.x - prev.x) * sx;
-      panY += (next.y - prev.y) * sy;
+      const renderScale = rect.width && rect.height
+        ? Math.min(rect.width / mirrorCanvas.width, rect.height / mirrorCanvas.height)
+        : 1;
+      const invScale = renderScale > 0 ? 1 / renderScale : 1;
+      panX += (next.x - prev.x) * invScale;
+      panY += (next.y - prev.y) * invScale;
       clampPan();
-      if (paused && currentFrameSource) renderCurrentFrame(false);
+      if (currentFrameSource) {
+        renderCurrentFrame(!paused && findDelayedIndex(performance.now()) < 0);
+      }
     }
   });
 
@@ -1172,7 +1220,18 @@
   // Event bindings
   startCamBtn.onclick = () => { startCamera(facing); };
   startTestBtn.onclick = () => { startTestScene(); };
-  stopCamBtn.onclick = () => { stopSession(); };
+  stopCamBtn.onclick = () => {
+    if (ring.length > 0 && !stopArmed) {
+      stopArmed = true;
+      stopCamBtn.classList.add('armed');
+      if (stopLabel) stopLabel.textContent = t('stopConfirm');
+      showToast(t('toastStopConfirm'));
+      clearTimeout(stopArmTimer);
+      stopArmTimer = setTimeout(disarmStop, 3000);
+      return;
+    }
+    stopSession();
+  };
   zoomBadge.onclick = () => { setZoom(1, true); };
 
   for (const btn of delayBtns) {
@@ -1262,8 +1321,11 @@
 
     if (helpDialog.open) return;
 
-    if (event.key === ' ') {
-      if (mode !== 'idle' && ring.length) {
+    if (event.key === ' ' || event.key === 'Enter') {
+      if (mode === 'idle' && tag !== 'BUTTON') {
+        event.preventDefault();
+        startCamera(facing);
+      } else if (event.key === ' ' && mode !== 'idle' && ring.length) {
         event.preventDefault();
         togglePause();
       }
@@ -1305,7 +1367,7 @@
         if (mode === 'test') testStartMs += delta;
       }
       hiddenAtMs = 0;
-      startLoop();
+      if (!paused) startLoop();
     }
   });
 

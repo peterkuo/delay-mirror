@@ -34,13 +34,13 @@ const messages = {
     "crashMessage": "Something went wrong. You can safely reset preferences and reload.",
     "crashReload": "Reset & reload",
     "mirrorViewport": "Delayed mirror view",
-    "idleHint": "Choose a delay, start the camera, and turn around. Frames stay strictly in device memory and are never uploaded or saved.",
+    "idleHint": "Check the back of your hair, outfit, or posture — choose a delay, start the camera, and turn around.",
     "startCamera": "Start camera",
     "startTest": "Test scene",
     "stop": "Stop",
     "stopCamera": "Stop camera",
     "testBadge": "TEST",
-    "privacyShort": "480p · 15 fps · Max 10s RAM buffer · Zero upload",
+    "privacyShort": "Memory only · Never saved to Photos · Zero upload",
     "now": "Now",
     "prevFrame": "Previous frame",
     "nextFrame": "Next frame",
@@ -86,7 +86,9 @@ const messages = {
     "prefMirrorRearLabel": "Mirror rear camera by default",
     "resetPrefs": "Reset preferences",
     "privacyTitle": "Privacy & safety",
-    "privacyDetail": "Video stays strictly inside a local RAM Canvas Ring Buffer capped at 480p, 15 fps, and 10 seconds (about 5–10 MB max). Nothing is uploaded, recorded to disk, or saved to your photo library."
+    "privacyDetail": "Video stays strictly inside a local RAM Canvas Ring Buffer capped at 480p, 15 fps, and 10 seconds (about 5–10 MB max). Nothing is uploaded, recorded to disk, or saved to your photo library.",
+    "stopConfirm": "Confirm?",
+    "toastStopConfirm": "Tap Stop again to clear buffer"
   },
   "zh-TW": {
     "name": "繁體中文",
@@ -121,13 +123,13 @@ const messages = {
     "crashMessage": "發生未預期的錯誤，可安全重設偏好並重新載入。",
     "crashReload": "重設並重載",
     "mirrorViewport": "延遲鏡子畫面",
-    "idleHint": "選好秒數、開啟鏡頭，轉身再轉回就能看見剛才的自己。畫面只暫存在本機記憶體，絕不上傳也不存相簿。",
+    "idleHint": "檢查後腦勺、髮型、背後穿搭或動作 — 選好秒數、開啟鏡頭，轉身再轉回就能看見剛才的自己。",
     "startCamera": "開啟鏡頭",
     "startTest": "離線測試畫面",
     "stop": "停止",
     "stopCamera": "停止鏡頭",
     "testBadge": "測試",
-    "privacyShort": "480p · 15 fps · 上限 10 秒記憶體緩衝 · 零上傳",
+    "privacyShort": "僅暫存本機記憶體 · 不進相簿 · 零上傳",
     "now": "現在",
     "prevFrame": "上一格",
     "nextFrame": "下一格",
@@ -173,7 +175,9 @@ const messages = {
     "prefMirrorRearLabel": "後鏡頭預設左右鏡像",
     "resetPrefs": "重設偏好設定",
     "privacyTitle": "隱私與防閃退護欄",
-    "privacyDetail": "影像嚴格限制於本機記憶體 Canvas Ring Buffer，上限為 480p、15 fps、10 秒（約佔 5–10 MB，避免 iOS Safari 閃退）。100% 不寫入相簿、不錄檔、零上傳。"
+    "privacyDetail": "影像嚴格限制於本機記憶體 Canvas Ring Buffer，上限為 480p、15 fps、10 秒（約佔 5–10 MB，避免 iOS Safari 閃退）。100% 不寫入相簿、不錄檔、零上傳。",
+    "stopConfirm": "確認停止？",
+    "toastStopConfirm": "再按一次「停止」清除緩衝並關閉鏡頭"
   },
   "zh-CN": {
     "name": "简体中文",
@@ -208,13 +212,13 @@ const messages = {
     "crashMessage": "发生意外错误，可安全重置偏好并重新加载。",
     "crashReload": "重置并重载",
     "mirrorViewport": "延迟镜子画面",
-    "idleHint": "选好秒数、开启镜头，转身再转回即可看到刚才的自己。画面仅暂存在本机内存，绝不上传也不存相册。",
+    "idleHint": "检查后脑勺、发型、背后穿搭或动作 — 选好秒数、开启镜头，转身再转回就能看见刚才的自己。",
     "startCamera": "开启镜头",
     "startTest": "离线测试画面",
     "stop": "停止",
     "stopCamera": "停止镜头",
     "testBadge": "测试",
-    "privacyShort": "480p · 15 fps · 上限 10 秒内存缓冲 · 零上传",
+    "privacyShort": "仅暂存本机内存 · 不进相册 · 零上传",
     "now": "现在",
     "prevFrame": "上一帧",
     "nextFrame": "下一帧",
@@ -260,7 +264,9 @@ const messages = {
     "prefMirrorRearLabel": "后置镜头默认镜像",
     "resetPrefs": "重置偏好设置",
     "privacyTitle": "隐私与内存安全",
-    "privacyDetail": "视频严格限制在本机内存 Canvas Ring Buffer 中，上限 480p、15 fps、10 秒（约 5–10 MB）。零上传、不录盘、不存相册。"
+    "privacyDetail": "视频严格限制在本机内存 Canvas Ring Buffer 中，上限 480p、15 fps、10 秒（约 5–10 MB）。零上传、不录盘、不存相册。",
+    "stopConfirm": "确认停止？",
+    "toastStopConfirm": "再按一次“停止”清除缓冲并关闭镜头"
   },
   "ja": {
     "name": "日本語",
@@ -301,7 +307,7 @@ const messages = {
     "stop": "停止",
     "stopCamera": "カメラを停止",
     "testBadge": "テスト",
-    "privacyShort": "480p・15 fps・最大 10 秒メモリ・送信ゼロ",
+    "privacyShort": "メモリ一時保存のみ・写真に保存しない・送信ゼロ",
     "now": "現在",
     "prevFrame": "前のフレーム",
     "nextFrame": "次のフレーム",
@@ -347,7 +353,9 @@ const messages = {
     "prefMirrorRearLabel": "背面カメラを既定で左右反転",
     "resetPrefs": "設定をリセット",
     "privacyTitle": "プライバシーと安全性",
-    "privacyDetail": "映像は 480p・15 fps・最大 10 秒（約 5〜10 MB）のローカルメモリにのみ保持され、写真アプリへの保存や外部送信は一切ありません。"
+    "privacyDetail": "映像は 480p・15 fps・最大 10 秒（約 5〜10 MB）のローカルメモリにのみ保持され、写真アプリへの保存や外部送信は一切ありません。",
+    "stopConfirm": "停止する？",
+    "toastStopConfirm": "もう一度「停止」を押すとバッファを消去します"
   },
   "ko": {
     "name": "한국어",
@@ -388,7 +396,7 @@ const messages = {
     "stop": "중지",
     "stopCamera": "카메라 중지",
     "testBadge": "테스트",
-    "privacyShort": "480p · 15 fps · 최대 10초 메모리 · 업로드 없음",
+    "privacyShort": "기기 메모리 임시 저장 · 앨범 저장 없음 · 업로드 없음",
     "now": "현재",
     "prevFrame": "이전 프레임",
     "nextFrame": "다음 프레임",
@@ -434,7 +442,9 @@ const messages = {
     "prefMirrorRearLabel": "후면 카메라 기본 좌우 반전",
     "resetPrefs": "설정 초기화",
     "privacyTitle": "개인정보 및 안전",
-    "privacyDetail": "영상은 480p·15 fps·최대 10초(약 5–10 MB) 로컬 메모리 버퍼에만 머무르며 사진첩 저장이나 업로드를 하지 않습니다."
+    "privacyDetail": "영상은 480p·15 fps·최대 10초(약 5–10 MB) 로컬 메모리 버퍼에만 머무르며 사진첩 저장이나 업로드를 하지 않습니다.",
+    "stopConfirm": "중지할까요?",
+    "toastStopConfirm": "버퍼를 비우려면 중지를 한 번 더 누르세요"
   },
   "es": {
     "name": "Español",
@@ -475,7 +485,7 @@ const messages = {
     "stop": "Detener",
     "stopCamera": "Detener cámara",
     "testBadge": "PRUEBA",
-    "privacyShort": "480p · 15 fps · Máx. 10 s en RAM · Sin subidas",
+    "privacyShort": "Solo en memoria · No se guarda en Fotos · Sin subidas",
     "now": "Ahora",
     "prevFrame": "Fotograma anterior",
     "nextFrame": "Fotograma siguiente",
@@ -521,7 +531,9 @@ const messages = {
     "prefMirrorRearLabel": "Reflejar cámara trasera por defecto",
     "resetPrefs": "Restablecer preferencias",
     "privacyTitle": "Privacidad y seguridad",
-    "privacyDetail": "El vídeo queda solo en un búfer circular en RAM limitado a 480p, 15 fps y 10 s (aprox. 5–10 MB). Cero subidas y nada en tu galería."
+    "privacyDetail": "El vídeo queda solo en un búfer circular en RAM limitado a 480p, 15 fps y 10 s (aprox. 5–10 MB). Cero subidas y nada en tu galería.",
+    "stopConfirm": "¿Confirmar?",
+    "toastStopConfirm": "Pulsa Detener otra vez para vaciar el búfer"
   },
   "pt": {
     "name": "Português",
@@ -562,7 +574,7 @@ const messages = {
     "stop": "Parar",
     "stopCamera": "Parar câmera",
     "testBadge": "TESTE",
-    "privacyShort": "480p · 15 fps · Máx. 10 s em RAM · Sem envio",
+    "privacyShort": "Apenas na memória · Não salva nas Fotos · Sem envio",
     "now": "Agora",
     "prevFrame": "Quadro anterior",
     "nextFrame": "Próximo quadro",
@@ -608,7 +620,9 @@ const messages = {
     "prefMirrorRearLabel": "Espelhar câmera traseira por padrão",
     "resetPrefs": "Redefinir preferências",
     "privacyTitle": "Privacidade e segurança",
-    "privacyDetail": "O vídeo fica apenas em RAM (480p, 15 fps, máx. 10 s, cerca de 5–10 MB). Sem uploads e sem salvar na galeria."
+    "privacyDetail": "O vídeo fica apenas em RAM (480p, 15 fps, máx. 10 s, cerca de 5–10 MB). Sem uploads e sem salvar na galeria.",
+    "stopConfirm": "Confirmar?",
+    "toastStopConfirm": "Toque em Parar novamente para limpar o buffer"
   },
   "fr": {
     "name": "Français",
@@ -649,7 +663,7 @@ const messages = {
     "stop": "Arrêter",
     "stopCamera": "Arrêter la caméra",
     "testBadge": "TEST",
-    "privacyShort": "480p · 15 ips · Max 10 s RAM · Zéro envoi",
+    "privacyShort": "Mémoire locale · Jamais enregistré · Zéro envoi",
     "now": "Maintenant",
     "prevFrame": "Image précédente",
     "nextFrame": "Image suivante",
@@ -695,7 +709,9 @@ const messages = {
     "prefMirrorRearLabel": "Inverser la caméra arrière par défaut",
     "resetPrefs": "Réinitialiser les préférences",
     "privacyTitle": "Confidentialité et sécurité",
-    "privacyDetail": "La vidéo reste dans un tampon RAM circulaire limité à 480p, 15 ips et 10 s (environ 5–10 Mo). Aucun envoi ni ajout aux photos."
+    "privacyDetail": "La vidéo reste dans un tampon RAM circulaire limité à 480p, 15 ips et 10 s (environ 5–10 Mo). Aucun envoi ni ajout aux photos.",
+    "stopConfirm": "Confirmer ?",
+    "toastStopConfirm": "Appuyez encore sur Arrêter pour vider le tampon"
   },
   "de": {
     "name": "Deutsch",
@@ -736,7 +752,7 @@ const messages = {
     "stop": "Stopp",
     "stopCamera": "Kamera stoppen",
     "testBadge": "TEST",
-    "privacyShort": "480p · 15 fps · Max. 10 s RAM · Kein Upload",
+    "privacyShort": "Nur im Speicher · Kein Speichern in Fotos · Kein Upload",
     "now": "Jetzt",
     "prevFrame": "Vorheriges Bild",
     "nextFrame": "Nächstes Bild",
@@ -782,7 +798,9 @@ const messages = {
     "prefMirrorRearLabel": "Rückkamera standardmäßig spiegeln",
     "resetPrefs": "Einstellungen zurücksetzen",
     "privacyTitle": "Datenschutz & Sicherheit",
-    "privacyDetail": "Video bleibt strikt im lokalen RAM-Ringpuffer (480p, 15 fps, max. 10 s, ca. 5–10 MB). Kein Upload, kein Foto-Speicher."
+    "privacyDetail": "Video bleibt strikt im lokalen RAM-Ringpuffer (480p, 15 fps, max. 10 s, ca. 5–10 MB). Kein Upload, kein Foto-Speicher.",
+    "stopConfirm": "Bestätigen?",
+    "toastStopConfirm": "Zum Leeren erneut auf Stopp tippen"
   },
   "it": {
     "name": "Italiano",
@@ -823,7 +841,7 @@ const messages = {
     "stop": "Ferma",
     "stopCamera": "Ferma fotocamera",
     "testBadge": "TEST",
-    "privacyShort": "480p · 15 fps · Max 10 s RAM · Zero invii",
+    "privacyShort": "Solo in memoria · Mai salvato in Foto · Zero invii",
     "now": "Ora",
     "prevFrame": "Fotogramma precedente",
     "nextFrame": "Fotogramma successivo",
@@ -869,7 +887,9 @@ const messages = {
     "prefMirrorRearLabel": "Specchia fotocamera posteriore per impostazione predefinita",
     "resetPrefs": "Reimposta preferenze",
     "privacyTitle": "Privacy e sicurezza",
-    "privacyDetail": "Il video resta in un buffer circolare RAM limitato a 480p, 15 fps e 10 s (circa 5–10 MB). Nessun caricamento né salvataggio."
+    "privacyDetail": "Il video resta in un buffer circolare RAM limitato a 480p, 15 fps e 10 s (circa 5–10 MB). Nessun caricamento né salvataggio.",
+    "stopConfirm": "Confermi?",
+    "toastStopConfirm": "Tocca di nuovo Stop per svuotare il buffer"
   },
   "ru": {
     "name": "Русский",
@@ -910,7 +930,7 @@ const messages = {
     "stop": "Стоп",
     "stopCamera": "Остановить камеру",
     "testBadge": "ТЕСТ",
-    "privacyShort": "480p · 15 к/с · До 10 с в ОЗУ · Без загрузки",
+    "privacyShort": "Только в памяти · Не сохраняется в Фото · Без загрузки",
     "now": "Сейчас",
     "prevFrame": "Предыдущий кадр",
     "nextFrame": "Следующий кадр",
@@ -956,7 +976,9 @@ const messages = {
     "prefMirrorRearLabel": "Отражать основную камеру",
     "resetPrefs": "Сбросить настройки",
     "privacyTitle": "Приватность и безопасность",
-    "privacyDetail": "Видео остаётся в кольцевом буфере ОЗУ (480p, 15 к/с, до 10 с, ~5–10 МБ). Без отправки и сохранения в галерею."
+    "privacyDetail": "Видео остаётся в кольцевом буфере ОЗУ (480p, 15 к/с, до 10 с, ~5–10 МБ). Без отправки и сохранения в галерею.",
+    "stopConfirm": "Остановить?",
+    "toastStopConfirm": "Нажмите «Стоп» ещё раз, чтобы очистить буфер"
   },
   "tr": {
     "name": "Türkçe",
@@ -997,7 +1019,7 @@ const messages = {
     "stop": "Durdur",
     "stopCamera": "Kamerayı durdur",
     "testBadge": "TEST",
-    "privacyShort": "480p · 15 fps · Maks. 10 sn RAM · Yükleme yok",
+    "privacyShort": "Yalnızca bellekte · Galeriye kaydedilmez · Yükleme yok",
     "now": "Şimdi",
     "prevFrame": "Önceki kare",
     "nextFrame": "Sonraki kare",
@@ -1043,7 +1065,9 @@ const messages = {
     "prefMirrorRearLabel": "Arka kamerayı varsayılan olarak çevir",
     "resetPrefs": "Tercihleri sıfırla",
     "privacyTitle": "Gizlilik ve güvenlik",
-    "privacyDetail": "Video 480p, 15 fps ve en fazla 10 sn (~5–10 MB) yerel RAM arabelleğinde kalır. Yükleme veya galeri kaydı yoktur."
+    "privacyDetail": "Video 480p, 15 fps ve en fazla 10 sn (~5–10 MB) yerel RAM arabelleğinde kalır. Yükleme veya galeri kaydı yoktur.",
+    "stopConfirm": "Onayla?",
+    "toastStopConfirm": "Önbelleği temizlemek için Durdur’a tekrar dokunun"
   },
   "ar": {
     "name": "العربية",
@@ -1084,7 +1108,7 @@ const messages = {
     "stop": "إيقاف",
     "stopCamera": "إيقاف الكاميرا",
     "testBadge": "اختبار",
-    "privacyShort": "480p · 15 إطار/ث · حد 10 ثوانٍ RAM · بدون رفع",
+    "privacyShort": "في الذاكرة فقط · لا يُحفظ في الصور · بدون رفع",
     "now": "الآن",
     "prevFrame": "الإطار السابق",
     "nextFrame": "الإطار التالي",
@@ -1130,7 +1154,9 @@ const messages = {
     "prefMirrorRearLabel": "عكس الكاميرا الخلفية افتراضيًا",
     "resetPrefs": "إعادة التفضيلات",
     "privacyTitle": "الخصوصية والأمان",
-    "privacyDetail": "يبقى الفيديو في ذاكرة RAM المحلية فقط (480p، 15 إطار/ث، بحد 10 ثوانٍ ≈ 5–10 ميجابايت) دون رفع أو حفظ في الصور."
+    "privacyDetail": "يبقى الفيديو في ذاكرة RAM المحلية فقط (480p، 15 إطار/ث، بحد 10 ثوانٍ ≈ 5–10 ميجابايت) دون رفع أو حفظ في الصور.",
+    "stopConfirm": "تأكيد؟",
+    "toastStopConfirm": "اضغط إيقاف مرة أخرى لمسح الذاكرة المؤقتة"
   },
   "hi": {
     "name": "हिन्दी",
@@ -1171,7 +1197,7 @@ const messages = {
     "stop": "रोकें",
     "stopCamera": "कैमरा रोकें",
     "testBadge": "टेस्ट",
-    "privacyShort": "480p · 15 fps · अधिकतम 10 सेकंड RAM · शून्य अपलोड",
+    "privacyShort": "केवल मेमोरी में · फ़ोटो में सेव नहीं · शून्य अपलोड",
     "now": "अभी",
     "prevFrame": "पिछला फ़्रेम",
     "nextFrame": "अगला फ़्रेम",
@@ -1217,7 +1243,9 @@ const messages = {
     "prefMirrorRearLabel": "रियर कैमरा डिफ़ॉल्ट मिरर करें",
     "resetPrefs": "सेटिंग्स रीसेट करें",
     "privacyTitle": "गोपनीयता और सुरक्षा",
-    "privacyDetail": "वीडियो केवल 480p, 15 fps और अधिकतम 10 सेकंड (लगभग 5–10 MB) RAM बफ़र में रहता है। कोई अपलोड या गैलरी सेव नहीं।"
+    "privacyDetail": "वीडियो केवल 480p, 15 fps और अधिकतम 10 सेकंड (लगभग 5–10 MB) RAM बफ़र में रहता है। कोई अपलोड या गैलरी सेव नहीं।",
+    "stopConfirm": "पुष्टि करें?",
+    "toastStopConfirm": "बफ़र साफ़ करने के लिए रोकें फिर दबाएँ"
   },
   "bn": {
     "name": "বাংলা",
@@ -1258,7 +1286,7 @@ const messages = {
     "stop": "থামান",
     "stopCamera": "ক্যামেরা থামান",
     "testBadge": "টেস্ট",
-    "privacyShort": "480p · 15 fps · সর্বোচ্চ 10 সেকেন্ড RAM · আপলোড নেই",
+    "privacyShort": "শুধু মেমোরিতে · গ্যালারিতে সেভ হয় না · আপলোড নেই",
     "now": "এখন",
     "prevFrame": "আগের ফ্রেম",
     "nextFrame": "পরের ফ্রেম",
@@ -1304,7 +1332,9 @@ const messages = {
     "prefMirrorRearLabel": "পেছনের ক্যামেরা ডিফল্ট মিরর",
     "resetPrefs": "পছন্দ রিসেট করুন",
     "privacyTitle": "গোপনীয়তা ও নিরাপত্তা",
-    "privacyDetail": "ভিডিও কেবল 480p, 15 fps এবং সর্বোচ্চ 10 সেকেন্ড (~5–10 MB) স্থানীয় RAM বাফারে থাকে। কোনো আপলোড বা গ্যালারি সেভ নেই।"
+    "privacyDetail": "ভিডিও কেবল 480p, 15 fps এবং সর্বোচ্চ 10 সেকেন্ড (~5–10 MB) স্থানীয় RAM বাফারে থাকে। কোনো আপলোড বা গ্যালারি সেভ নেই।",
+    "stopConfirm": "নিশ্চিত?",
+    "toastStopConfirm": "বাফার মুছতে আবার বন্ধ করুন চাপুন"
   },
   "id": {
     "name": "Bahasa Indonesia",
@@ -1345,7 +1375,7 @@ const messages = {
     "stop": "Berhenti",
     "stopCamera": "Hentikan kamera",
     "testBadge": "UJI",
-    "privacyShort": "480p · 15 fps · Maks 10 dtk RAM · Tanpa unggahan",
+    "privacyShort": "Hanya di memori · Tidak masuk Galeri · Tanpa unggahan",
     "now": "Sekarang",
     "prevFrame": "Bingkai sebelumnya",
     "nextFrame": "Bingkai berikutnya",
@@ -1391,7 +1421,9 @@ const messages = {
     "prefMirrorRearLabel": "Balik kamera belakang secara bawaan",
     "resetPrefs": "Reset preferensi",
     "privacyTitle": "Privasi & keamanan",
-    "privacyDetail": "Video hanya berada di buffer RAM lokal (480p, 15 fps, maks 10 dtk, ±5–10 MB). Tanpa unggah dan tanpa simpan ke galeri."
+    "privacyDetail": "Video hanya berada di buffer RAM lokal (480p, 15 fps, maks 10 dtk, ±5–10 MB). Tanpa unggah dan tanpa simpan ke galeri.",
+    "stopConfirm": "Konfirmasi?",
+    "toastStopConfirm": "Ketuk Hentikan lagi untuk menghapus buffer"
   },
   "vi": {
     "name": "Tiếng Việt",
@@ -1432,7 +1464,7 @@ const messages = {
     "stop": "Dừng",
     "stopCamera": "Tắt camera",
     "testBadge": "THỬ",
-    "privacyShort": "480p · 15 fps · Tối đa 10 giây RAM · Không tải lên",
+    "privacyShort": "Chỉ lưu tạm trong bộ nhớ · Không vào Ảnh · Không tải lên",
     "now": "Hiện tại",
     "prevFrame": "Khung trước",
     "nextFrame": "Khung sau",
@@ -1478,7 +1510,9 @@ const messages = {
     "prefMirrorRearLabel": "Mặc định lật camera sau",
     "resetPrefs": "Đặt lại tùy chọn",
     "privacyTitle": "Riêng tư & an toàn",
-    "privacyDetail": "Video chỉ lưu trong bộ đệm RAM cục bộ (480p, 15 fps, tối đa 10 giây ≈ 5–10 MB). Không tải lên, không lưu thư viện."
+    "privacyDetail": "Video chỉ lưu trong bộ đệm RAM cục bộ (480p, 15 fps, tối đa 10 giây ≈ 5–10 MB). Không tải lên, không lưu thư viện.",
+    "stopConfirm": "Xác nhận?",
+    "toastStopConfirm": "Nhấn Dừng lần nữa để xóa bộ đệm"
   },
   "th": {
     "name": "ไทย",
@@ -1519,7 +1553,7 @@ const messages = {
     "stop": "หยุด",
     "stopCamera": "ปิดกล้อง",
     "testBadge": "ทดสอบ",
-    "privacyShort": "480p · 15 fps · สูงสุด 10 วิ RAM · ไม่อัปโหลด",
+    "privacyShort": "เก็บชั่วคราวในเครื่อง · ไม่ลงอัลบั้ม · ไม่อัปโหลด",
     "now": "ตอนนี้",
     "prevFrame": "เฟรมก่อนหน้า",
     "nextFrame": "เฟรมถัดไป",
@@ -1565,7 +1599,9 @@ const messages = {
     "prefMirrorRearLabel": "กลับด้านกล้องหลังเป็นค่าเริ่มต้น",
     "resetPrefs": "รีเซ็ตการตั้งค่า",
     "privacyTitle": "ความเป็นส่วนตัวและความปลอดภัย",
-    "privacyDetail": "วิดีโออยู่ในบัฟเฟอร์ RAM ภายในเครื่องเท่านั้น (480p, 15 fps, สูงสุด 10 วิ ≈ 5–10 MB) ไม่อัปโหลดและไม่บันทึกลงอัลบั้ม"
+    "privacyDetail": "วิดีโออยู่ในบัฟเฟอร์ RAM ภายในเครื่องเท่านั้น (480p, 15 fps, สูงสุด 10 วิ ≈ 5–10 MB) ไม่อัปโหลดและไม่บันทึกลงอัลบั้ม",
+    "stopConfirm": "ยืนยัน?",
+    "toastStopConfirm": "แตะหยุดอีกครั้งเพื่อล้างบัฟเฟอร์"
   }
 };
 
