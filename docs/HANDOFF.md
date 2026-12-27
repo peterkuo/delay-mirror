@@ -58,3 +58,5 @@ node tools/publish-app.mjs delay-mirror --publish --queue
 ## 已知限制與下一步
 - 區網 HTTP（如 `http://192.168.x.x`）與 `file://` 環境瀏覽器通常限制 `getUserMedia` 即時鏡頭，可改用「離線測試畫面」驗證延遲、逐格與縮放。
 - 建倉前偵測到 `gh-throttle`（`createRepository`）處於 GitHub 次要速率限制冷卻至 `2026-12-25T07:52:24.046Z`，將於冷卻結束後取得節流許可並完成 `peterkuo/delay-mirror` 建倉、推送、Pages 啟用與 `webApps` 投遞箱同步。
+
+- 2026-12-27 (v003): 依 R105/R154 補齊 `[hidden] { display: none !important; }` / `#toast:not(:popover-open):not(.show)` 防護，`stability-lint` 0 錯誤與 `stability-smoke` 8/8 通過。
